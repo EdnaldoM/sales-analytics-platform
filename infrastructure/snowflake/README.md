@@ -68,7 +68,7 @@ grep -v "PUBLIC KEY" dbt_dev.pub | tr -d '\n'; echo
 cd -
 ```
 
-In a worksheet, run the commented statements at the end of `06_transform_grants.sql` with your login name (`SELECT CURRENT_USER();`) and the one-line public key. Your user keeps its password + MFA for the web interface.
+In a worksheet, run the commented statements at the end of `06_transform_grants.sql` with your user name (`SELECT CURRENT_USER();`) and the one-line public key. In `.env`, `DBT_SNOWFLAKE_USER` is your **login name** instead (`DESC USER`, property `LOGIN_NAME`): key-pair sign-in matches the login name, which can differ from the user name. Your user keeps its password + MFA for the web interface.
 
 ## Rebuilding a new account
 

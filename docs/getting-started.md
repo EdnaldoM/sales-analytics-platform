@@ -165,6 +165,7 @@ openssl rand -hex 16      #    generates a random password; run once per passwor
 | PostgreSQL | `POSTGRES_PORT`, `POSTGRES_PASSWORD`, `GENERATOR_PASSWORD`, `AIRBYTE_READER_PASSWORD` | Local only. Passwords are applied when the data volume is created; after changing them, run `make reset` |
 | Data generator | `GENERATOR_SEED`, `GENERATOR_ANCHOR_DATE` | Empty = defaults (`42`, `2026-11-22`). Same values reproduce the same data |
 | Snowflake | `SNOWFLAKE_ACCOUNT` | Account identifier (`<orgname>-<accountname>`). Private keys stay in `~/.snowflake/keys/`, never in `.env` |
+| dbt | `DBT_SNOWFLAKE_USER`, `DBT_DEVELOPER` | Your Snowflake **login name** (sign-in page; may be an email and differ from the user name) and a short name for your schemas (`ANALYTICS_DEV.DBT_<DEVELOPER>_*`). Private key: `~/.snowflake/keys/dbt_dev.p8` |
 | Airbyte | `AIRBYTE_WORKSPACE_ID`, `AIRBYTE_CLIENT_ID`, `AIRBYTE_CLIENT_SECRET` | Client id and secret: `make airbyte-credentials`. Workspace id: web UI URL (`/workspaces/<id>/...`) |
 
 `.env` is git-ignored. Never commit it.
@@ -252,11 +253,23 @@ The Terraform state (`terraform.tfstate`) stays in that folder, is git-ignored a
 
 Web UI: http://localhost:8000. Airbyte reaches PostgreSQL as **`sources-postgres:5432`**: `make up` and `make airbyte-up` connect the PostgreSQL container to the `kind` Docker network under that name.
 
-### 7.3. Planned commands
+### 7.3. dbt *(Stage 4)*
+
+dbt Core runs from the uv environment (`make setup` installs it) with the project in [dbt/](../dbt/). Before the first run: developer access in Snowflake ([infrastructure/snowflake/README.md](../infrastructure/snowflake/README.md), step 5) and the `dbt` variables in `.env`.
+
+```bash
+make dbt-debug        # checks the installation, profiles.yml and the Snowflake connection
+make dbt-build        # builds and tests everything in your schemas (ANALYTICS_DEV.DBT_<DEVELOPER>_*)
+make dbt-build SELECT=stg_ecommerce__orders+   # one model and everything downstream
+make dbt-freshness    # when Airbyte last loaded each source table
+make dbt-docs         # documentation site at http://localhost:8085 (Ctrl+C to stop)
+make dbt ARGS="..."   # any other dbt command
+```
+
+### 7.4. Planned commands
 
 | Step | Command | Stage |
 |---|---|---|
-| Run dbt (development) | `make dbt-build` | 4 |
 | Start Airflow | `make airflow-up` | 6 |
 | Deploy a released Airflow image | `make deploy VERSION=vX.Y.Z` | 7 |
 | List all commands | `make help` | 2 |
@@ -293,4 +306,5 @@ Known issues and fixes are added here as they are found during implementation.
 | `Missing .env` | `.env` is not versioned | `make setup`, then edit the passwords |
 | Machine slow while Airbyte runs | Airbyte uses ~5 GB of RAM and much CPU during start-up; WSL keeps memory it has used | `make airbyte-down` when not in use; `wsl --shutdown` (PowerShell) returns all memory to Windows |
 | Airbyte source check fails: host `sources-postgres` not found | PostgreSQL was recreated after Airbyte started and is not on the `kind` network | `make up` (reconnects it) |
+| `make dbt-debug`: `JWT token is invalid` | `DBT_SNOWFLAKE_USER` is the user NAME, but key-pair sign-in matches the **LOGIN_NAME** | Use the `LOGIN_NAME` shown by `DESC USER <name>` (for trial accounts often the sign-up email) |
 | PostgreSQL 18 ignores a volume mounted at `/var/lib/postgresql/data` | PostgreSQL 18+ images keep data in `/var/lib/postgresql/<major>/docker` | The Compose file mounts the volume at `/var/lib/postgresql` (already done) |

@@ -1,0 +1,30 @@
+# E-commerce platform (PostgreSQL database "ecommerce"), loaded by Airbyte into RAW.ECOMMERCE.
+# Sync mode: Incremental · Append + Deduped (one row per primary key, latest version).
+# Timestamps: timestamptz in the source, UTC in Snowflake.
+# Docs: docs/architecture/source-systems.md · ADR-0016
+version: 2
+
+sources:
+  - name: ecommerce
+    description: Online store. Customer accounts, orders, payments and returns.
+    database: RAW
+    schema: ECOMMERCE
+    loader: airbyte
+    config:
+      loaded_at_field: _airbyte_extracted_at
+      freshness: # checked by `make dbt-freshness`; syncs are manual until Stage 6
+        warn_after: { count: 24, period: hour }
+        error_after: { count: 7, period: day }
+    tables:
+      - name: customers
+        description: Customer accounts (login email). Optional reference to the CRM customer.
+      - name: orders
+        description: Order header with status, coupon, shipping fee and shipping address.
+      - name: order_items
+        description: One row per product line of an order, with price, item discount and tax.
+      - name: payments
+        description: Payment attempts and captures. Webhook retries create duplicate rows (Q7).
+      - name: returns
+        description: Return requests and their status (requested, approved, received, refunded, rejected).
+      - name: return_items
+        description: Products and quantities of a return, with the refunded amount.

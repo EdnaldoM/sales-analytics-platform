@@ -1,0 +1,50 @@
+# Connection profiles. Versioned on purpose: it contains NO secrets.
+# Every value that differs per person or environment comes from an environment
+# variable (env_var). Locally they come from .env and the Makefile.
+# Docs: https://docs.getdbt.com/docs/core/connect-data-platform/snowflake-setup
+#
+# | Target | Who               | Role             | Database      | Used from |
+# |--------|-------------------|------------------|---------------|-----------|
+# | dev    | developer (you)   | TRANSFORMER      | ANALYTICS_DEV | Stage 4   |
+# | ci     | DBT_CI_SVC        | TRANSFORMER      | ANALYTICS_DEV | Stage 7   |
+# | prod   | DBT_PROD_SVC      | TRANSFORMER_PROD | ANALYTICS     | Stage 6   |
+#
+# Authentication: key pair (private key file outside the repository).
+
+sales_analytics:
+  target: "{{ env_var('DBT_TARGET', 'dev') }}"
+  outputs:
+    dev:
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
+      user: "{{ env_var('DBT_SNOWFLAKE_USER') }}"
+      private_key_path: "{{ env_var('DBT_PRIVATE_KEY_PATH') }}"
+      role: TRANSFORMER
+      warehouse: TRANSFORM_WH
+      database: ANALYTICS_DEV
+      # Base schema; each folder appends its own name: DBT_<DEVELOPER>_STAGING, ...
+      schema: "DBT_{{ env_var('DBT_DEVELOPER') | upper }}"
+      threads: 4
+
+    ci:
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
+      user: DBT_CI_SVC
+      private_key_path: "{{ env_var('DBT_PRIVATE_KEY_PATH') }}"
+      role: TRANSFORMER
+      warehouse: TRANSFORM_WH
+      database: ANALYTICS_DEV
+      schema: "CI_PR_{{ env_var('DBT_CI_PR_NUMBER', '0') }}"
+      threads: 4
+
+    prod:
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
+      user: DBT_PROD_SVC
+      private_key_path: "{{ env_var('DBT_PRIVATE_KEY_PATH') }}"
+      role: TRANSFORMER_PROD
+      warehouse: TRANSFORM_WH
+      database: ANALYTICS
+      # Not used by models: in prod every folder writes to its own schema (STAGING, MARTS, ...)
+      schema: PUBLIC
+      threads: 4

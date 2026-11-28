@@ -1,0 +1,5 @@
+# External dbt packages, installed by `dbt deps` into dbt_packages/ (git-ignored).
+# Exact versions are recorded in package-lock.yml (committed).
+packages:
+  - package: dbt-labs/dbt_utils # surrogate keys, extra generic tests
+    version: 1.4.1

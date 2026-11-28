@@ -25,10 +25,17 @@ AIRBYTE_PG_HOST       := sources-postgres
 # Terraform for the Airbyte configuration, run from its Docker image
 TERRAFORM             := infrastructure/airbyte/tf.sh
 
+# dbt runs from the dbt/ folder with the variables from .env.
+# profiles.yml is in dbt/ (versioned, no secrets). The private key path can be
+# overridden in the shell: make dbt-debug DBT_PRIVATE_KEY_PATH=/path/to/key.p8
+DBT_PRIVATE_KEY_PATH ?= $(HOME)/.snowflake/keys/dbt_dev.p8
+DBT := cd dbt && DBT_PROFILES_DIR=. DBT_PRIVATE_KEY_PATH=$(DBT_PRIVATE_KEY_PATH) uv run --env-file ../$(ENV_FILE) dbt
+
 # Targets that are command names, not files
 .PHONY: help setup check-env up down ps logs psql reset seed simulate stats test lint format \
 	airbyte-up airbyte-down airbyte-credentials airbyte-upgrade airbyte-network \
-	airbyte-plan airbyte-apply
+	airbyte-plan airbyte-apply \
+	dbt dbt-deps dbt-debug dbt-build dbt-freshness dbt-docs
 
 help: ## Show this list of commands
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) \
@@ -131,6 +138,28 @@ airbyte-network:
 				&& echo "PostgreSQL reachable from Airbyte as $(AIRBYTE_PG_HOST):5432"; \
 		fi; \
 	fi
+
+# ---------------------------------------------------------------
+# dbt (development target: your own schemas in ANALYTICS_DEV)
+# ---------------------------------------------------------------
+dbt-deps: check-env ## Install the dbt packages listed in dbt/packages.yml
+	$(DBT) deps
+
+dbt-debug: check-env ## Check the dbt installation and the Snowflake connection
+	$(DBT) debug
+
+dbt-build: check-env dbt-deps ## Build and test everything (models, seeds, snapshots, tests). Options: SELECT=...
+	$(DBT) build $(if $(SELECT),--select $(SELECT))
+
+dbt-freshness: check-env ## Check when Airbyte last loaded each source table
+	$(DBT) source freshness
+
+dbt-docs: check-env dbt-deps ## Generate the documentation site and open it at http://localhost:8085
+	$(DBT) docs generate
+	$(DBT) docs serve --port 8085 --no-browser
+
+dbt: check-env ## Run any dbt command. Example: make dbt ARGS="run --select stg_ecommerce__orders"
+	$(DBT) $(ARGS)
 
 # ---------------------------------------------------------------
 # Code quality
