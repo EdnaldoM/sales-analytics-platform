@@ -1,0 +1,17 @@
+version: 2
+
+models:
+  - name: int_return_items__refunded
+    description: >
+      Return items of refunded returns, with the product, customer, region and unit cost of the
+      original sale. One row per return item. Feeds fct_returns.
+    columns:
+      - name: return_item_id
+        data_tests: [unique, not_null]
+      - name: refund_date
+        description: Local refund date. Returns reduce Net Revenue on this date (ADR-0004).
+        data_tests: [not_null]
+      - name: refund_amount
+        description: Amount refunded, net of tax.
+      - name: is_recognized_sale
+        description: The original order must be a recognized sale (DQ-03, tested in Stage 4 commit 6).

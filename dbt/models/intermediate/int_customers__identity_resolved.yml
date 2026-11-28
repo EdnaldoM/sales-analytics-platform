@@ -1,0 +1,41 @@
+version: 2
+
+models:
+  - name: int_customers__identity_resolved
+    description: >
+      E-commerce account to CRM customer (survivor). One row per account. Match by CRM
+      reference first, then by normalized email; otherwise unmatched.
+    config:
+      materialized: table # heavy and reused by dim_customer (P-05)
+    columns:
+      - name: customer_id
+        data_tests: [unique, not_null]
+      - name: crm_customer_id
+        description: Survivor CRM id; null when unmatched.
+      - name: crm_match_method
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [crm_ref, email, unmatched]
+
+unit_tests:
+  - name: test_match_by_reference_then_email
+    model: int_customers__identity_resolved
+    given:
+      - input: ref('stg_ecommerce__customers')
+        rows:
+          - { customer_id: 1, email: a@example.com, crm_customer_ref: CRM-1 } # reference to a duplicate -> survivor
+          - { customer_id: 2, email: b@example.com, crm_customer_ref: null } # Q2: no reference -> email
+          - { customer_id: 3, email: c@example.com, crm_customer_ref: CRM-9 } # reference not in the CRM -> email fails too
+          - { customer_id: 4, email: d@example.com, crm_customer_ref: null } # no match at all
+      - input: ref('int_crm__customers_deduplicated')
+        rows:
+          - { crm_customer_id: CRM-1, survivor_crm_customer_id: CRM-2, is_survivor: false, primary_email: a@example.com }
+          - { crm_customer_id: CRM-2, survivor_crm_customer_id: CRM-2, is_survivor: true, primary_email: a@example.com }
+          - { crm_customer_id: CRM-5, survivor_crm_customer_id: CRM-5, is_survivor: true, primary_email: b@example.com }
+    expect:
+      rows:
+        - { customer_id: 1, crm_customer_id: CRM-2, crm_match_method: crm_ref }
+        - { customer_id: 2, crm_customer_id: CRM-5, crm_match_method: email }
+        - { customer_id: 3, crm_customer_id: null, crm_match_method: unmatched }
+        - { customer_id: 4, crm_customer_id: null, crm_match_method: unmatched }

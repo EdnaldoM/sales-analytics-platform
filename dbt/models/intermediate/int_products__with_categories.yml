@@ -1,0 +1,13 @@
+version: 2
+
+models:
+  - name: int_products__with_categories
+    description: ERP products with the category hierarchy flattened (category and subcategory). One row per product.
+    columns:
+      - name: product_id
+        data_tests: [unique, not_null]
+      - name: category_name
+        description: Top-level category.
+        data_tests: [not_null]
+      - name: subcategory_name
+        description: The product's own category (equal to category_name when the product sits on a top-level category).
