@@ -215,7 +215,7 @@ Commits are executed by the project owner. This table records them after confirm
 | 2026-11-27 | Airbyte install (`abctl`, chart 2.6.0) and memory | ✅ ~20 min; ~4.7 GB RAM; `sources-postgres:5432` reachable from the cluster |
 | 2026-11-27 | Test connection `erp` in the web UI: *Append* vs *Append + Deduped* | ✅ Append duplicates on cursor ties (2,011 rows / 2,000 keys); Deduped keeps rows = keys after simulate and after an empty sync |
 | 2026-11-27 | `make airbyte-apply` then `make airbyte-plan` | ✅ 7 resources created; "No changes" |
-| 2026-11-27 | Full load, 3 connections: counts `RAW` vs PostgreSQL (11 tables); money columns not `FLOAT`; SKUs with spaces kept | ✅ identical counts; 0 `FLOAT`; 14,916 SKUs with spaces (Q6 preserved) |
+| 2026-11-27 | Full load, 3 connections: counts `RAW` vs PostgreSQL (11 tables); money columns not `FLOAT`; SKUs with spaces kept | ✅ identical counts; 0 `FLOAT`; 14,916 SKUs with spaces (Q5 preserved) |
 | 2026-11-27 | `make simulate` + incremental sync of the 3 connections (`row_counts.sql` vs `make stats`) | ✅ identical counts, `TOTAL_ROWS = DISTINCT_KEYS` on all 11 tables |
 | 2026-11-27 | Stage 3 cost (Snowsight, Cost Management) | ✅ `INGEST_WH` 0.59 credits for the whole stage (setup, test connection, full loads, incremental syncs) |
 

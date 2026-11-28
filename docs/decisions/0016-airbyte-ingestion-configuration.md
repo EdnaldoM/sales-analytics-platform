@@ -24,7 +24,7 @@ A test connection (database `erp`, created in the web UI) was observed before th
 | O-1 | Rows updated in the same PostgreSQL transaction share the same `updated_at` (the transaction start time). The connector **re-reads rows equal to the last cursor value** on the next sync. A sync with no source changes re-read 5 products, 10 cost rows and all 40 categories (seeded with one timestamp) | With *Append*, every re-read is a duplicate: after 3 syncs, `PRODUCTS` had 2,011 rows for 2,000 keys and `PRODUCT_CATEGORIES` 120 rows for 40 |
 | O-2 | With *Append + Deduped*, `total rows = distinct keys` on every table after a full load, after `make simulate` + sync, and after a sync with no changes | Re-reads replace themselves |
 | O-3 | `_AIRBYTE_EXTRACTED_AT` is set on every row a sync writes, including re-read rows that did not change in the source | A watermark on it also picks up re-read rows |
-| O-4 | Destination defaults: `number_data_type = FLOAT` and `trim_space = true` | Money stored approximately; leading and trailing spaces removed, hiding quality issues Q1 (emails) and Q6 (SKUs) |
+| O-4 | Destination defaults: `number_data_type = FLOAT` and `trim_space = true` | Money stored approximately; leading and trailing spaces removed, hiding quality issues Q1 (emails) and Q5 (SKUs) |
 | O-5 | The internal schema defaults to `airbyte_internal`, created as a quoted lowercase identifier next to `AIRBYTE_INTERNAL` | Two internal schemas |
 | O-6 | Final tables: uppercase table and column names (unquoted in SQL), typed columns plus `_AIRBYTE_RAW_ID`, `_AIRBYTE_EXTRACTED_AT`, `_AIRBYTE_META`, `_AIRBYTE_GENERATION_ID`; no raw tables (Direct Load) | dbt sources use plain identifiers |
 
