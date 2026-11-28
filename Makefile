@@ -29,6 +29,8 @@ TERRAFORM             := infrastructure/airbyte/tf.sh
 # profiles.yml is in dbt/ (versioned, no secrets). The private key path can be
 # overridden in the shell: make dbt-debug DBT_PRIVATE_KEY_PATH=/path/to/key.p8
 DBT_PRIVATE_KEY_PATH ?= $(HOME)/.snowflake/keys/dbt_dev.p8
+# Production builds use the service user DBT_PROD_SVC and its own key
+DBT_PROD_KEY_PATH ?= $(HOME)/.snowflake/keys/dbt_prod_svc.p8
 # env -u: ignore dbt settings exported by the shell for other projects (defer,
 # state, git credentials), so this project always runs with its own configuration.
 DBT_ISOLATE := env -u DBT_DEFER -u DBT_DEFER_STATE -u DBT_STATE -u DBT_FAVOR_STATE \
@@ -40,7 +42,7 @@ DBT := cd dbt && $(DBT_ISOLATE) DBT_PROFILES_DIR=. DBT_PRIVATE_KEY_PATH=$(DBT_PR
 .PHONY: help setup check-env up down ps logs psql reset seed simulate stats test lint format \
 	airbyte-up airbyte-down airbyte-credentials airbyte-upgrade airbyte-network \
 	airbyte-plan airbyte-apply \
-	dbt dbt-deps dbt-debug dbt-build dbt-freshness dbt-docs
+	dbt dbt-deps dbt-debug dbt-build dbt-build-prod dbt-freshness dbt-docs governance-test
 
 help: ## Show this list of commands
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) \
@@ -155,6 +157,13 @@ dbt-debug: check-env ## Check the dbt installation and the Snowflake connection
 
 dbt-build: check-env dbt-deps ## Build and test everything (models, seeds, snapshots, tests). Options: SELECT=...
 	$(DBT) build $(if $(SELECT),--select $(SELECT))
+
+dbt-build-prod: check-env dbt-deps ## Build and test PRODUCTION (ANALYTICS) as DBT_PROD_SVC. Airflow does this from Stage 6
+	$(MAKE) --no-print-directory dbt ARGS="build --target prod" DBT_PRIVATE_KEY_PATH=$(DBT_PROD_KEY_PATH)
+
+governance-test: check-env ## Run the governance acceptance tests T-G1..T-G7 against production (Snowflake)
+	$(DBT_ISOLATE) DBT_PRIVATE_KEY_PATH=$(DBT_PRIVATE_KEY_PATH) \
+		uv run --env-file $(ENV_FILE) python infrastructure/snowflake/checks/governance_tests.py
 
 dbt-freshness: check-env ## Check when Airbyte last loaded each source table
 	$(DBT) source freshness

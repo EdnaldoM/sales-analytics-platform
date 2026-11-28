@@ -54,7 +54,8 @@
 {%- endmacro %}
 
 
-{# Money: the destination stores NUMBER(38,9); amounts in the sources have 2 decimals. #}
-{% macro to_money(column) -%}
-    {{ column }}::number(12, 2)
+{# Money: the destination stores NUMBER(38,9); amounts in the sources have 2 decimals.
+   The parentheses make the cast apply to the whole expression ('unit_price * quantity'). #}
+{% macro to_money(expression) -%}
+    ({{ expression }})::number(12, 2)
 {%- endmacro %}

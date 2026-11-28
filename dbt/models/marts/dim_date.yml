@@ -1,12 +1,40 @@
+# Contract enforced: column names and types are guaranteed for Power BI;
+# a breaking change fails the build instead of the dashboard (data-governance.md, section 5.2).
 version: 2
 
 models:
   - name: dim_date
     description: Calendar, one row per day (calendar_start to calendar_end vars). Key YYYYMMDD.
+    config:
+      contract:
+        enforced: true
     columns:
       - name: date_key
-        data_tests: [unique, not_null]
+        data_type: number(38,0)
+        data_tests:
+          - unique
+          - not_null
       - name: date
-        data_tests: [unique, not_null]
+        data_type: date
+        data_tests:
+          - unique
+          - not_null
+      - name: year
+        data_type: number(4,0)
+      - name: quarter
+        data_type: number(2,0)
+      - name: month
+        data_type: number(2,0)
+      - name: month_name
+        data_type: varchar
+      - name: year_month
+        data_type: varchar
+      - name: iso_week
+        data_type: number(2,0)
       - name: day_of_week
+        data_type: number(2,0)
         description: ISO day of week, 1 = Monday ... 7 = Sunday.
+      - name: day_name
+        data_type: varchar
+      - name: is_weekend
+        data_type: boolean

@@ -27,6 +27,8 @@ vars:
   # Incremental facts reprocess rows loaded in the last N days before the
   # current watermark: safety margin for partial loads and retries (data-model.md, section 6).
   incremental_lookback_days: 3
+  # Tag that classifies PII columns (07_governance.sql); its masking policy masks them.
+  pii_tag: GOVERNANCE.TAGS.PII
 
 # Folder -> schema and materialization. Schema names are built by
 # macros/generate_schema_name.sql: DBT_<DEVELOPER>_STAGING in dev, STAGING in prod.
@@ -42,6 +44,7 @@ models:
     marts:
       +schema: marts
       +materialized: table
+      +post-hook: "{{ apply_pii_tags() }}" # tags PII columns (column meta `pii`)
 
 seeds:
   sales_analytics:

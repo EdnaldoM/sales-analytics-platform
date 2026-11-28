@@ -1,13 +1,35 @@
+# Contract enforced: column names and types are guaranteed for Power BI;
+# a breaking change fails the build instead of the dashboard (data-governance.md, section 5.2).
 version: 2
 
 models:
   - name: dim_geography
-    description: US states (+ DC) with census division and region, plus the unknown member (-1) for invalid states (Q12).
+    description: >-
+      US states (+ DC) with census division and region, plus the unknown member (-1) for invalid states
+      (Q12).
+    config:
+      contract:
+        enforced: true
     columns:
       - name: geography_key
-        data_tests: [unique, not_null]
+        data_type: varchar
+        data_tests:
+          - unique
+          - not_null
+      - name: state_code
+        data_type: varchar
+      - name: state_name
+        data_type: varchar
+      - name: census_division
+        data_type: varchar
       - name: census_region
+        data_type: varchar
         data_tests:
           - accepted_values:
               arguments:
-                values: [Northeast, Midwest, South, West, Unknown]
+                values:
+                  - Northeast
+                  - Midwest
+                  - South
+                  - West
+                  - Unknown

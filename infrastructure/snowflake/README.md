@@ -20,16 +20,18 @@ Every script is **idempotent**: `CREATE ... IF NOT EXISTS` creates an object onl
 | 2 | [setup/02_roles.sql](setup/02_roles.sql) | `USERADMIN` | `LOADER`, `TRANSFORMER`, `TRANSFORMER_PROD`, `ANALYST` |
 | 3 | [setup/03_warehouses.sql](setup/03_warehouses.sql) | `SYSADMIN` | `INGEST_WH`, `TRANSFORM_WH`, `REPORTING_WH` (X-Small, auto-suspend 60 s) |
 | 4 | [setup/04_databases.sql](setup/04_databases.sql) | `SYSADMIN` | `RAW` (+ schemas owned by `LOADER`), `ANALYTICS`, `ANALYTICS_DEV` |
-| 5 | [setup/05_users.sql](setup/05_users.sql) | `USERADMIN` | `AIRBYTE_SVC` (service user) |
+| 5 | [setup/05_users.sql](setup/05_users.sql) | `USERADMIN` | Service users `AIRBYTE_SVC`, `DBT_PROD_SVC` |
 | 6 | [setup/06_transform_grants.sql](setup/06_transform_grants.sql) | `SECURITYADMIN` | dbt roles read `RAW` (current and future tables) and create schemas in `ANALYTICS_DEV` / `ANALYTICS` |
+| 7 | [setup/07_governance.sql](setup/07_governance.sql) | `SYSADMIN`, `SECURITYADMIN`, `ACCOUNTADMIN` | Production schemas, `ANALYST` read on `MARTS`, `TRANSFORMER` read on `ANALYTICS`, PII tag and masking policy |
 | — | [checks/setup_check.sql](checks/setup_check.sql) | `ACCOUNTADMIN` | Nothing: read-only checks with the expected results |
 | — | [checks/row_counts.sql](checks/row_counts.sql) | `SYSADMIN` | Nothing: rows and duplicates per `RAW` table after an Airbyte sync |
+| — | [checks/governance_tests.py](checks/governance_tests.py) | several | Nothing: governance tests T-G1…T-G7 (`make governance-test`) |
 
 ## Steps
 
 ### 1. Run the setup scripts
 
-In Snowsight: **Projects → Workspaces** (or **Worksheets**) → create a SQL file → paste the content of `01_resource_monitor.sql` → **Run All** (`Ctrl+Shift+Enter`). Repeat for files 2 to 6, in order.
+In Snowsight: **Projects → Workspaces** (or **Worksheets**) → create a SQL file → paste the content of `01_resource_monitor.sql` → **Run All** (`Ctrl+Shift+Enter`). Repeat for files 2 to 7, in order.
 
 ### 2. Generate the key pair for `AIRBYTE_SVC` (WSL terminal)
 
@@ -70,6 +72,10 @@ cd -
 
 In a worksheet, run the commented statements at the end of `06_transform_grants.sql` with your user name (`SELECT CURRENT_USER();`) and the one-line public key. In `.env`, `DBT_SNOWFLAKE_USER` is your **login name** instead (`DESC USER`, property `LOGIN_NAME`): key-pair sign-in matches the login name, which can differ from the user name. Your user keeps its password + MFA for the web interface.
 
+### 6. Production user for dbt *(Stage 5)*
+
+Same steps as step 2 with `dbt_prod_svc` as the file name; register the public key with the commented statement for `DBT_PROD_SVC` at the end of `05_users.sql`. Then `make dbt-build-prod` builds `ANALYTICS` and `make governance-test` checks the access controls.
+
 ## Rebuilding a new account
 
-When the trial ends: create the new account, repeat steps 1 to 5, then update `SNOWFLAKE_ACCOUNT` in `.env`. A new key pair is optional; the same public key can be registered again.
+When the trial ends: create the new account, repeat steps 1 to 6, then update `SNOWFLAKE_ACCOUNT` in `.env`. A new key pair is optional; the same public key can be registered again.
