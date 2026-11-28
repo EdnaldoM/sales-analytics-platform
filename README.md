@@ -2,7 +2,7 @@
 
 An end-to-end **Modern Data Stack** learning project: from synthetic operational data to a governed, tested and orchestrated analytics platform, built around one business metric, **Net Revenue**.
 
-> **Project status:** Stage 4 of 8 completed: synthetic source systems in PostgreSQL, incremental ingestion into Snowflake with Airbyte, and a tested dbt star schema (Silver and Gold) that reconciles to the cent with the sources. See [Roadmap](#roadmap) and [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
+> **Project status:** Stage 5 of 8 completed: synthetic source systems in PostgreSQL, incremental ingestion into Snowflake with Airbyte, a tested dbt star schema that reconciles to the cent with the sources, and governance (least-privilege access, PII masking) proven by automated tests. See [Roadmap](#roadmap) and [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
 >
 > Cedar & Co. is a **fictional company**. All data is synthetic, generated with Python and Faker.
 
@@ -193,6 +193,7 @@ Every significant decision is recorded as an ADR with its context, alternatives 
 | Cursor-based incremental ingestion instead of CDC | [0006](docs/decisions/0006-cursor-based-incremental-ingestion.md) |
 | Airbyte sync mode, watermark and configuration as code (Terraform) | [0016](docs/decisions/0016-airbyte-ingestion-configuration.md) |
 | dbt Core 1.12 (not v2), incremental facts, tests and conventions | [0017](docs/decisions/0017-dbt-transformation-layer.md) |
+| Access grants and tag-based PII masking | [0018](docs/decisions/0018-access-and-pii-masking.md) |
 | Separate sales and returns facts | [0013](docs/decisions/0013-separate-sales-and-returns-facts.md) |
 | Container image deployment model | [0010](docs/decisions/0010-container-image-deployment-model.md) |
 
@@ -206,8 +207,8 @@ Every significant decision is recorded as an ADR with its context, alternatives 
 | 2 | Data generation (Python + PostgreSQL) | ✅ Done |
 | 3 | Snowflake setup and Airbyte ingestion | ✅ Done |
 | 4 | dbt transformations and modeling | ✅ Done |
-| 5 | Governance and security | Next |
-| 6 | Airflow orchestration | Planned |
+| 5 | Governance and security | ✅ Done |
+| 6 | Airflow orchestration | Next |
 | 7 | CI/CD with GitHub Actions | Planned |
 | 8 | Power BI, final validation, clean-clone test | Planned |
 

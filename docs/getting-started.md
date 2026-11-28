@@ -1,6 +1,6 @@
 # Getting Started
 
-> **Status:** Stages 2–4 implemented (local source systems, Snowflake setup, Airbyte ingestion, dbt). Later sections are completed and validated in the stage that implements them · **Last updated:** 2026-11-27
+> **Status:** Stages 2–5 implemented (local source systems, Snowflake setup, Airbyte ingestion, dbt, governance). Later sections are completed and validated in the stage that implements them · **Last updated:** 2026-11-27
 
 ## Quick start (new machine)
 
@@ -263,6 +263,8 @@ make dbt-build        # builds and tests everything in your schemas (ANALYTICS_D
 make dbt-build SELECT=stg_ecommerce__orders+   # one model and everything downstream
 make dbt-freshness    # when Airbyte last loaded each source table
 make dbt-docs         # documentation site at http://localhost:8085 (Ctrl+C to stop)
+make dbt-build-prod   # PRODUCTION (ANALYTICS) as DBT_PROD_SVC; automated by Airflow from Stage 6
+make governance-test  # access-control tests T-G1..T-G7 against production
 make dbt ARGS="..."   # any other dbt command
 ```
 
