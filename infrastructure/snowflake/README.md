@@ -21,6 +21,7 @@ Every script is **idempotent**: `CREATE ... IF NOT EXISTS` creates an object onl
 | 3 | [setup/03_warehouses.sql](setup/03_warehouses.sql) | `SYSADMIN` | `INGEST_WH`, `TRANSFORM_WH`, `REPORTING_WH` (X-Small, auto-suspend 60 s) |
 | 4 | [setup/04_databases.sql](setup/04_databases.sql) | `SYSADMIN` | `RAW` (+ schemas owned by `LOADER`), `ANALYTICS`, `ANALYTICS_DEV` |
 | 5 | [setup/05_users.sql](setup/05_users.sql) | `USERADMIN` | `AIRBYTE_SVC` (service user) |
+| 6 | [setup/06_transform_grants.sql](setup/06_transform_grants.sql) | `SECURITYADMIN` | dbt roles read `RAW` (current and future tables) and create schemas in `ANALYTICS_DEV` / `ANALYTICS` |
 | — | [checks/setup_check.sql](checks/setup_check.sql) | `ACCOUNTADMIN` | Nothing: read-only checks with the expected results |
 | — | [checks/row_counts.sql](checks/row_counts.sql) | `SYSADMIN` | Nothing: rows and duplicates per `RAW` table after an Airbyte sync |
 
@@ -28,7 +29,7 @@ Every script is **idempotent**: `CREATE ... IF NOT EXISTS` creates an object onl
 
 ### 1. Run the setup scripts
 
-In Snowsight: **Projects → Workspaces** (or **Worksheets**) → create a SQL file → paste the content of `01_resource_monitor.sql` → **Run All** (`Ctrl+Shift+Enter`). Repeat for files 2 to 5, in order.
+In Snowsight: **Projects → Workspaces** (or **Worksheets**) → create a SQL file → paste the content of `01_resource_monitor.sql` → **Run All** (`Ctrl+Shift+Enter`). Repeat for files 2 to 6, in order.
 
 ### 2. Generate the key pair for `AIRBYTE_SVC` (WSL terminal)
 
@@ -54,6 +55,21 @@ In a worksheet, run the commented statement at the end of `05_users.sql` with th
 
 Run `checks/setup_check.sql` and compare with the expected results in its comments.
 
+### 5. Developer access for dbt *(Stage 4)*
+
+dbt runs on your machine with **your own user** and the role `TRANSFORMER`, authenticated with a key pair: no password or MFA prompt on every command. Snowflake accepts key pairs for `PERSON` users as strong authentication.
+
+```bash
+cd ~/.snowflake/keys
+openssl genrsa 2048 | openssl pkcs8 -topk8 -inform PEM -out dbt_dev.p8 -nocrypt
+openssl rsa -in dbt_dev.p8 -pubout -out dbt_dev.pub
+chmod 600 dbt_dev.p8
+grep -v "PUBLIC KEY" dbt_dev.pub | tr -d '\n'; echo
+cd -
+```
+
+In a worksheet, run the commented statements at the end of `06_transform_grants.sql` with your user name (`SELECT CURRENT_USER();`) and the one-line public key. In `.env`, `DBT_SNOWFLAKE_USER` is your **login name** instead (`DESC USER`, property `LOGIN_NAME`): key-pair sign-in matches the login name, which can differ from the user name. Your user keeps its password + MFA for the web interface.
+
 ## Rebuilding a new account
 
-When the trial ends: create the new account, repeat steps 1 to 4, then update `SNOWFLAKE_ACCOUNT` in `.env`. A new key pair is optional; the same public key can be registered again.
+When the trial ends: create the new account, repeat steps 1 to 5, then update `SNOWFLAKE_ACCOUNT` in `.env`. A new key pair is optional; the same public key can be registered again.

@@ -1,0 +1,41 @@
+# dbt project: transforms RAW (Bronze) into Silver and Gold.
+# Design: docs/architecture/data-model.md · Metrics: docs/business/metrics-definition.md
+name: sales_analytics
+version: "0.4.0"
+profile: sales_analytics # connection settings in profiles.yml (same folder)
+
+require-dbt-version: [">=1.12.0", "<1.13.0"]
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+seed-paths: ["seeds"]
+snapshot-paths: ["snapshots"]
+test-paths: ["tests"]
+
+clean-targets: ["target", "dbt_packages", "logs"]
+
+flags:
+  send_anonymous_usage_stats: false # no usage telemetry to dbt Labs
+
+# Folder -> schema and materialization. Schema names are built by
+# macros/generate_schema_name.sql: DBT_<DEVELOPER>_STAGING in dev, STAGING in prod.
+models:
+  sales_analytics:
+    +query_tag: dbt # shows dbt queries in Snowflake query history
+    staging:
+      +schema: staging
+      +materialized: view
+    intermediate:
+      +schema: intermediate
+      +materialized: view
+    marts:
+      +schema: marts
+      +materialized: table
+
+seeds:
+  sales_analytics:
+    +schema: staging
+
+snapshots:
+  sales_analytics:
+    +schema: snapshots

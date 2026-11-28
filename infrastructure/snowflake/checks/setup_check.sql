@@ -22,3 +22,10 @@ SHOW GRANTS TO USER AIRBYTE_SVC;
 
 -- Expected: type SERVICE, default_role LOADER, has_rsa_public_key true
 SHOW USERS LIKE 'AIRBYTE_SVC';
+
+-- Expected (Stage 4): USAGE on RAW and its 3 source schemas, SELECT on their tables,
+-- USAGE + CREATE SCHEMA on ANALYTICS_DEV, USAGE on TRANSFORM_WH
+SHOW GRANTS TO ROLE TRANSFORMER;
+
+-- Expected (Stage 4): SELECT on FUTURE tables for TRANSFORMER and TRANSFORMER_PROD
+SHOW FUTURE GRANTS IN SCHEMA RAW.ECOMMERCE;
