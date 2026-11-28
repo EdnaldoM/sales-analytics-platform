@@ -13,8 +13,8 @@ sources:
     config:
       loaded_at_field: _airbyte_extracted_at
       freshness:
-        warn_after: { count: 24, period: hour }
-        error_after: { count: 7, period: day }
+        warn_after: { count: 26, period: hour } # daily pipeline + 2 h margin (data-governance.md, 5.1)
+        error_after: { count: 50, period: hour }
     tables:
       - name: customers
         description: CRM customers with loyalty segment and status. Duplicates (Q3) and soft deletes (Q11).

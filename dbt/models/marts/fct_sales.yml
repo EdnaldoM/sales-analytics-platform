@@ -1,22 +1,36 @@
+# Contract enforced: column names and types are guaranteed for Power BI;
+# a breaking change fails the build instead of the dashboard (data-governance.md, section 5.2).
 version: 2
 
 models:
   - name: fct_sales
-    description: >
-      Sales fact, one row per order item, all order statuses. Gross Revenue, Discounts and
-      Net Sales use is_recognized_sale; Cancelled Order Value uses order_status = 'cancelled'.
-      Incremental merge on order_item_id (data-model.md, section 6).
+    description: >-
+      Sales fact, one row per order item, all order statuses. Gross Revenue, Discounts and Net Sales use
+      is_recognized_sale; Cancelled Order Value uses order_status = 'cancelled'. Incremental merge on
+      order_item_id (data-model.md, section 6).
+    config:
+      contract:
+        enforced: true
     columns:
       - name: order_item_id
-        data_tests: [unique, not_null]
+        data_type: number(38,0)
+        data_tests:
+          - unique
+          - not_null
+      - name: order_id
+        data_type: number(38,0)
+      - name: order_number
+        data_type: varchar
       - name: order_date_key
+        data_type: number(38,0)
         data_tests:
           - not_null
-          - relationships: # DQ-07
+          - relationships:
               arguments:
                 to: ref('dim_date')
                 field: date_key
       - name: customer_key
+        data_type: varchar
         description: Version of the customer valid at the order time; '-1' for guest checkout.
         data_tests:
           - not_null
@@ -25,7 +39,8 @@ models:
                 to: ref('dim_customer')
                 field: customer_key
       - name: product_key
-        description: "'-1' when the SKU does not exist in the ERP (Q6)."
+        data_type: varchar
+        description: '''-1'' when the SKU does not exist in the ERP (Q6).'
         data_tests:
           - not_null
           - relationships:
@@ -33,30 +48,56 @@ models:
                 to: ref('dim_product')
                 field: product_key
       - name: geography_key
-        description: "'-1' when the shipping state is missing or invalid (Q12)."
+        data_type: varchar
+        description: '''-1'' when the shipping state is missing or invalid (Q12).'
         data_tests:
           - not_null
           - relationships:
               arguments:
                 to: ref('dim_geography')
                 field: geography_key
+      - name: order_status
+        data_type: varchar
       - name: is_recognized_sale
+        data_type: boolean
         description: True for paid, shipped and delivered orders.
-        data_tests: [not_null]
-      - name: discount_amount
         data_tests:
-          - dbt_utils.expression_is_true: # DQ-04: gross ≥ discount ≥ 0
+          - not_null
+      - name: quantity
+        data_type: number(38,0)
+      - name: unit_price
+        data_type: number(12,2)
+      - name: gross_amount
+        data_type: number(12,2)
+      - name: item_discount_amount
+        data_type: number(12,2)
+      - name: allocated_order_discount_amount
+        data_type: number(12,2)
+      - name: discount_amount
+        data_type: number(12,2)
+        data_tests:
+          - dbt_utils.expression_is_true:
               arguments:
-                expression: "between 0 and gross_amount"
+                expression: between 0 and gross_amount
       - name: net_sales_amount
+        data_type: number(12,2)
         description: gross_amount − discount_amount.
+      - name: tax_amount
+        data_type: number(12,2)
       - name: unit_cost
+        data_type: number(10,2)
         description: ERP unit cost valid at the order date.
         data_tests:
-          - not_null: # DQ-08: warn when a sold product has no cost at the order date
+          - not_null:
               config:
                 severity: warn
                 where: product_key <> '-1'
+      - name: cost_amount
+        data_type: number(12,2)
+      - name: order_ts_local
+        data_type: timestamp_ntz
       - name: _loaded_at
+        data_type: timestamp_tz
         description: Latest Airbyte load time of the item or its order. Incremental watermark.
-        data_tests: [not_null]
+        data_tests:
+          - not_null

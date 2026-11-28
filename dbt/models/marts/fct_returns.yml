@@ -1,15 +1,26 @@
+# Contract enforced: column names and types are guaranteed for Power BI;
+# a breaking change fails the build instead of the dashboard (data-governance.md, section 5.2).
 version: 2
 
 models:
   - name: fct_returns
-    description: >
-      Returns fact, one row per return item of a refunded return. Returns reduce Net Revenue
-      on the refund date (refund_date_key); order_date_key gives the cohort view. Keys are
-      those of the original sale. Incremental merge on return_item_id.
+    description: >-
+      Returns fact, one row per return item of a refunded return. Returns reduce Net Revenue on the refund
+      date (refund_date_key); order_date_key gives the cohort view. Keys are those of the original sale.
+      Incremental merge on return_item_id.
+    config:
+      contract:
+        enforced: true
     columns:
       - name: return_item_id
-        data_tests: [unique, not_null]
+        data_type: number(38,0)
+        data_tests:
+          - unique
+          - not_null
+      - name: return_id
+        data_type: number(38,0)
       - name: order_item_id
+        data_type: number(38,0)
         description: Links the return to the sale (fct_sales).
         data_tests:
           - relationships:
@@ -17,6 +28,7 @@ models:
                 to: ref('fct_sales')
                 field: order_item_id
       - name: refund_date_key
+        data_type: number(38,0)
         data_tests:
           - not_null
           - relationships:
@@ -24,12 +36,14 @@ models:
                 to: ref('dim_date')
                 field: date_key
       - name: order_date_key
+        data_type: number(38,0)
         data_tests:
           - relationships:
               arguments:
                 to: ref('dim_date')
                 field: date_key
       - name: customer_key
+        data_type: varchar
         data_tests:
           - not_null
           - relationships:
@@ -37,6 +51,7 @@ models:
                 to: ref('dim_customer')
                 field: customer_key
       - name: product_key
+        data_type: varchar
         data_tests:
           - not_null
           - relationships:
@@ -44,11 +59,21 @@ models:
                 to: ref('dim_product')
                 field: product_key
       - name: geography_key
+        data_type: varchar
         data_tests:
           - not_null
           - relationships:
               arguments:
                 to: ref('dim_geography')
                 field: geography_key
+      - name: reason_code
+        data_type: varchar
+      - name: quantity_returned
+        data_type: number(38,0)
       - name: refund_amount
+        data_type: number(12,2)
         description: Amount refunded, net of tax.
+      - name: returned_cost_amount
+        data_type: number(12,2)
+      - name: _loaded_at
+        data_type: timestamp_tz

@@ -52,7 +52,7 @@
 | `TRANSFORM_WH` | ❌ | Usage | Usage | ❌ |
 | `REPORTING_WH` | ❌ | ❌ | ❌ | Usage |
 
-**Objects recreated by dbt.** dbt drops and recreates tables and views, so grants on individual objects would be lost. Grants are therefore given with **future grants** (`GRANT SELECT ON FUTURE TABLES IN SCHEMA ...`) and/or the dbt `grants` configuration. The choice is made in Stage 5.
+**Objects recreated by dbt.** dbt drops and recreates tables and views, so grants on individual objects would be lost. Grants are given with schema-level **future grants** in [07_governance.sql](../../infrastructure/snowflake/setup/07_governance.sql), not with the dbt `grants` config, so that editing a model cannot grant access ([ADR-0018](../decisions/0018-access-and-pii-masking.md)).
 
 ## 4. PII protection
 
@@ -67,7 +67,7 @@
 | G5 | Power BI | Masked | Connects with the `ANALYST` role, so it receives already-masked values. No masking logic in the BI layer. |
 | G6 | Credentials | — | Key pairs for service users; private keys outside the repository; GitHub Secrets for CI/CD |
 
-### 4.2. Dynamic data masking (planned design)
+### 4.2. Dynamic data masking
 
 A masking policy is a SQL function attached to a column. Snowflake evaluates it **at query time** for the role running the query. The stored value never changes.
 
@@ -91,7 +91,9 @@ alter table analytics.marts.dim_customer
 
 `IS_ROLE_IN_SESSION` is used instead of `CURRENT_ROLE()` so that the policy respects the **role hierarchy** (a role that inherits `TRANSFORMER` also sees clear values).
 
-**Options evaluated in Stage 5:**
+**Implemented in Stage 5: tag-based** ([ADR-0018](../decisions/0018-access-and-pii-masking.md)). The tag `GOVERNANCE.TAGS.PII` (`email` | `phone`) carries one policy, `PII_STRING_MASK`, that masks by tag value. dbt marks PII columns in the model YAML (`config: meta: {pii: email}`) and a post-hook tags them after every build. Results: [evidence](evidence/stage-5-governance-tests.md).
+
+**Options evaluated:**
 
 | Option | Description | When it is better |
 |---|---|---|
@@ -167,7 +169,7 @@ All rules DQ-01 to DQ-08 are listed in [metrics-definition.md](../business/metri
 
 ### 6.1. Governance acceptance tests (Stage 5)
 
-These tests prove the controls work. Their outputs (queries and screenshots) are stored as evidence.
+These tests prove the controls work. T-G1…T-G7 run with `make governance-test`; results are stored in [evidence/stage-5-governance-tests.md](evidence/stage-5-governance-tests.md) (all pass, 2026-11-28). `ANALYST_DEMO` is created in Stage 8; until then the tests assume the `ANALYST` role with `USE SECONDARY ROLES NONE`.
 
 | ID | As user / role | Action | Expected result |
 |---|---|---|---|

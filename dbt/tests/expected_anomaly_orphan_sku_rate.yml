@@ -1,0 +1,7 @@
+version: 2
+
+data_tests:
+  - name: expected_anomaly_orphan_sku_rate
+    description: "Expected anomaly (data-governance.md, 5.1): order items with an unknown SKU (Q6) < 0.5%."
+    config:
+      severity: warn

@@ -9,8 +9,8 @@
 -- the web interface; it authenticates with a key pair. The private key stays on
 -- the machine that runs the program; Snowflake stores only the public key.
 --
--- dbt users (DBT_CI_SVC, DBT_PROD_SVC) are added in Stages 4 and 7,
--- ANALYST_DEMO in Stage 5.
+-- DBT_PROD_SVC: Stage 5 (first production build). DBT_CI_SVC: Stage 7.
+-- ANALYST_DEMO: Stage 8 (Power BI).
 -- =============================================================================
 
 USE ROLE USERADMIN;
@@ -25,6 +25,16 @@ ALTER USER AIRBYTE_SVC SET
 
 GRANT ROLE LOADER TO USER AIRBYTE_SVC;
 
+CREATE USER IF NOT EXISTS DBT_PROD_SVC TYPE = SERVICE;
+
+ALTER USER DBT_PROD_SVC SET
+    TYPE = SERVICE
+    DEFAULT_ROLE = TRANSFORMER_PROD
+    DEFAULT_WAREHOUSE = TRANSFORM_WH
+    COMMENT = 'dbt production builds (manual in Stage 5, Airflow from Stage 6)';
+
+GRANT ROLE TRANSFORMER_PROD TO USER DBT_PROD_SVC;
+
 -- -----------------------------------------------------------------------------
 -- Public key: done once per key, NOT part of the script run.
 -- 1. Generate the key pair (infrastructure/snowflake/README.md, step 2).
@@ -34,6 +44,7 @@ GRANT ROLE LOADER TO USER AIRBYTE_SVC;
 -- 3. Run only that statement. Do not save the key in this file.
 -- -----------------------------------------------------------------------------
 -- ALTER USER AIRBYTE_SVC SET RSA_PUBLIC_KEY = 'MIIBIjANBgkqh...';
+-- ALTER USER DBT_PROD_SVC SET RSA_PUBLIC_KEY = 'MIIBIjANBgkqh...';   (key: dbt_prod_svc.pub)
 
--- RSA_PUBLIC_KEY_FP shows a fingerprint once a key is set.
-DESC USER AIRBYTE_SVC;
+-- has_rsa_public_key = true once a key is set.
+SHOW USERS LIKE '%_SVC';

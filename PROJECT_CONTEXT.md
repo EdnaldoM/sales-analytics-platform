@@ -2,7 +2,7 @@
 
 > Living document that keeps the technical context of the project across work sessions. **Updated at the end of every stage.**
 >
-> **Current stage:** 5 (Governance) · **Status:** Planning · **Last completed:** Stage 4 (`v0.4.0`) · **Last updated:** 2026-11-28
+> **Current stage:** 6 (Airflow) · **Status:** Planning · **Last completed:** Stage 5 (`v0.5.0`) · **Last updated:** 2026-11-28
 
 ## 1. Current architecture (summary)
 
@@ -107,6 +107,18 @@ Details: [docs/architecture/architecture-overview.md](docs/architecture/architec
 | D-59 | `make dbt*` ignores `DBT_*` variables exported by the shell for other projects | `Makefile` |
 | D-60 | Incremental facts: `merge`, watermark = latest load of item or header, lookback 3 days, `on_schema_change = append_new_columns` (P-04); intermediate views except identity resolution (P-05) | ADR-0017 |
 
+### 2.7. Stage 5: governance
+
+| # | Decision | Reference |
+|---|---|---|
+| D-61 | Grants as SQL owned by governance (schema-level future grants), not dbt `grants`; production schemas pre-created, owner `TRANSFORMER_PROD`; `ANALYST` reads `MARTS` only; `TRANSFORMER` reads all `ANALYTICS` (P-06a) | [ADR-0018](docs/decisions/0018-access-and-pii-masking.md) |
+| D-62 | Tag-based masking: tag `GOVERNANCE.TAGS.PII` (`email`, `phone`) + policy `PII_STRING_MASK`; clear for `TRANSFORMER`/`TRANSFORMER_PROD` (P-06b) | ADR-0018 |
+| D-63 | dbt classifies PII in YAML (`meta: {pii: ...}`); post-hook `apply_pii_tags` tags the columns after every build | `dbt/macros/apply_pii_tags.sql` |
+| D-64 | Governance objects in database `GOVERNANCE`, owned by `ACCOUNTADMIN`; dbt roles have `APPLY` on the tag | `07_governance.sql` |
+| D-65 | `DBT_PROD_SVC` and the first production build moved to Stage 5 (`make dbt-build-prod`); `ANALYST_DEMO` moved to Stage 8 | ADR-0018 |
+| D-66 | Contracts enforced on the 6 Gold models; freshness warn 26 h / error 50 h; expected-anomaly tests (orphan SKU < 0.5%, unmatched < 35%, warn) | `dbt/models/marts/*.yml`, `dbt/tests/` |
+| D-67 | Governance tests T-G1…T-G7 automated (`make governance-test`, Python connector, `USE SECONDARY ROLES NONE`) | [evidence](docs/governance/evidence/stage-5-governance-tests.md) |
+
 ## 3. Pending decisions
 
 | # | Topic | Stage | Notes |
@@ -116,7 +128,7 @@ Details: [docs/architecture/architecture-overview.md](docs/architecture/architec
 | ~~P-03~~ | ~~Incremental watermark~~ | — | Resolved: `_AIRBYTE_EXTRACTED_AT` (D-50) |
 | ~~P-04~~ | ~~`on_schema_change` for incremental models~~ | — | Resolved: `append_new_columns` (D-60) |
 | ~~P-05~~ | ~~Intermediate model materializations~~ | — | Resolved: views, identity resolution as table (D-60) |
-| P-06 | Grants mechanism: future grants vs dbt `grants` config; column vs tag-based masking | 5 | |
+| ~~P-06~~ | ~~Grants mechanism; column vs tag-based masking~~ | — | Resolved: future grants in SQL, tag-based masking (D-61, D-62) |
 | P-07 | Where the production `manifest.json` is stored for Slim CI | 7 | Artifact, release asset or Snowflake stage |
 | P-08 | SQLFluff templater (`dbt` vs `jinja`); adoption of pre-commit | 7 | |
 | P-09 | Confirm GitHub Free branch-protection and Actions-minutes rules for public repositories | 7 | |
@@ -125,7 +137,7 @@ Details: [docs/architecture/architecture-overview.md](docs/architecture/architec
 
 ## 4. Repository structure
 
-**Current (Stage 4):**
+**Current (Stage 5):**
 
 ```text
 .
@@ -136,7 +148,7 @@ Details: [docs/architecture/architecture-overview.md](docs/architecture/architec
 ├── Makefile                 make help
 ├── pyproject.toml · uv.lock
 ├── infrastructure/postgres/ compose.yaml + init/ (databases, roles, tables, grants)
-├── infrastructure/snowflake/ README + setup/ (01–05) + checks/ (setup_check, row_counts)
+├── infrastructure/snowflake/ README + setup/ (01–07) + checks/ (setup_check, row_counts, governance_tests.py)
 ├── infrastructure/airbyte/  Terraform: versions · variables · main · outputs + .terraform.lock.hcl + tf.sh
 ├── dbt/                     dbt_project · profiles · packages · macros · seeds · snapshots
 │                            models/{staging/<system>, intermediate, marts} (SQL + YAML pairs) · tests (DQ)
@@ -148,10 +160,10 @@ Details: [docs/architecture/architecture-overview.md](docs/architecture/architec
     ├── getting-started.md
     ├── business/        business-context.md · analytical-requirements.md · metrics-definition.md
     ├── architecture/    architecture-overview.md · data-flow.md · source-systems.md · data-model.md
-    ├── governance/      data-governance.md
+    ├── governance/      data-governance.md + evidence/
     ├── dataops/         dataops-strategy.md
     ├── modernization/   legacy-migration.md
-    ├── decisions/       README.md + ADR 0001–0017
+    ├── decisions/       README.md + ADR 0001–0018
     └── diagrams/        architecture-overview.drawio.svg
 ```
 
@@ -194,7 +206,7 @@ Versions are chosen and pinned in each stage after checking the official documen
 | 2. Data generation | ✅ Done | `v0.2.0` |
 | 3. Snowflake + Airbyte | ✅ Done | `v0.3.0` |
 | 4. dbt | ✅ Done | `v0.4.0` |
-| 5. Governance | Not started | |
+| 5. Governance | ✅ Done | `v0.5.0` |
 | 6. Airflow | Not started | |
 | 7. CI/CD | Not started | |
 | 8. Power BI + final validation | Not started | |
@@ -214,7 +226,8 @@ Commits are executed by the project owner. This table records them after confirm
 | 2026-11-27 | `8c98085` | 3 | `feat: snowflake setup and airbyte ingestion (stage 3) (#6)` (tag `v0.3.0`) |
 | 2026-11-28 | `116ade4` | 4 | `feat: dbt foundation (stage 4) (#7)`: grants, developer access, project skeleton |
 | 2026-11-28 | `91b70ef` | 4 | `feat: dbt silver layer (stage 4) (#8)`: staging, snapshot, intermediate, unit tests |
-| 2026-11-28 | PR #9 | 4 | Gold (dimensions, incremental facts), DQ tests, stage 4 docs (tag `v0.4.0`) |
+| 2026-11-28 | `dce9dda` | 4 | `feat: dbt gold layer and data quality tests (stage 4) (#9)` (tag `v0.4.0`) |
+| 2026-11-28 | PR #10 | 5 | Governance: production schemas and users, grants, tag-based PII masking, contracts, governance tests, stage 5 docs (tag `v0.5.0`) |
 
 ## 8. Tests and validations executed
 
@@ -246,6 +259,9 @@ Commits are executed by the project owner. This table records them after confirm
 | 2026-11-28 | Incremental idempotency (no new data) and incremental vs full refresh after `make simulate` + Airbyte sync, lookback 0 | ✅ identical `hash_agg(*)` of both facts |
 | 2026-11-28 | Singular tests DQ-01…DQ-08 + integrity; DQ-05 on raw payments | ✅ all pass; without Q7 deduplication 1,883 orders (0.5%) would fail |
 | 2026-11-28 | Cost after Stage 4 (Snowsight) | ✅ total ~$2.20: `INGEST_WH` 0.70, `TRANSFORM_WH` 0.53, `COMPUTE_WH` 0.16 credits (K-16) |
+| 2026-11-28 | First production build (`make dbt-build-prod`, `DBT_PROD_SVC`) | ✅ all models and tests; 2 expected warnings |
+| 2026-11-28 | Governance tests T-G1…T-G7 (`make governance-test`) | ✅ 7/7 pass ([evidence](docs/governance/evidence/stage-5-governance-tests.md)); masking kept after a production rebuild of the marts |
+| 2026-11-28 | Dev build with contracts and PII tags | ✅ 159 pass + 2 expected warnings |
 
 ## 9. Known issues and observations
 
@@ -269,16 +285,20 @@ Commits are executed by the project owner. This table records them after confirm
 | K-16 | `COMPUTE_WH` is created with every Snowflake account and used by worksheets | Small extra cost outside the project warehouses | `01_resource_monitor.sql` sets its auto-suspend to 60 s; covered by the resource monitor |
 | K-17 | Snowflake connector prints `FutureWarning` / `Unknown parameter` warnings in dbt output | Noise only | Accepted |
 | K-18 | `dbt show --inline` wraps the query in a `limit`: an inner `limit` is a syntax error | Ad-hoc queries fail | Use `--limit n` instead |
+| K-19 | Secondary roles: with `DEFAULT_SECONDARY_ROLES = ('ALL')`, a user holding `TRANSFORMER` sees clear PII even under `USE ROLE ANALYST` | Wrong conclusion in manual masking checks | Test with `USE SECONDARY ROLES NONE` (done in `governance_tests.py`) |
+| K-20 | When dbt recreates `dim_customer`, its PII columns are untagged until the post-hook runs (seconds) | Brief window with clear values for analysts | Accepted (ADR-0018); options: blue/green schema swap |
+| K-21 | Snowflake `RLIKE` matches the whole value (implicit anchors) | A partial pattern never matches | Write full patterns (`^\*{5}@.+$`) |
+| K-22 | `to_money('a * b')` cast only `b` (operator precedence) | `gross_amount` typed `NUMBER(38,11)` (values were correct) | Macro wraps the expression in parentheses; found by the Gold contracts |
 
 ## 10. Next activities
 
-**Stage 5: Governance.** The plan is presented for approval before any implementation:
+**Stage 6: Airflow.** The plan is presented for approval before any implementation:
 
-1. `ANALYST` grants on `ANALYTICS.MARTS` only; `ANALYST_DEMO` user (`PERSON`, password + MFA); resolve P-06 (future grants vs dbt `grants` config; column vs tag-based masking).
-2. Dynamic masking policies on `dim_customer.email` and `dim_customer.phone` (partial masking, `IS_ROLE_IN_SESSION`), applied as code.
-3. First production build (`TRANSFORMER_PROD`, `ANALYTICS`) so that the governance tests run against prod objects; or tests in dev first if prod waits for Stage 6.
-4. Governance acceptance tests T-G1…T-G8 (data-governance.md, section 6.1) with saved evidence.
-5. Data quality thresholds and documentation (data-governance.md, section 5): source freshness, expected anomaly rates.
+1. Memory check (K-02): Airflow + Airbyte + PostgreSQL within 12 GB.
+2. Custom image: official Airflow 3.x + dbt Core 1.12 in an isolated virtualenv + the dbt project (ADR-0009); pinned versions.
+3. Docker Compose (official, LocalExecutor, ADR-0008) on the host; connections to Airbyte (API client), PostgreSQL (`airbyte_reader`) and Snowflake (`DBT_PROD_SVC` key mounted at runtime).
+4. DAG `sales_pipeline`: `ShortCircuitOperator` (new data? ADR-0015) → Airbyte syncs (3 connections) → `dbt source freshness` → `dbt build --target prod` → governance smoke test; separate DAG for `make simulate`.
+5. Validation: a run with new data, a run without new data (skipped), failure handling and retries.
 
 ## 11. How to resume in a new session
 

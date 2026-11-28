@@ -1,0 +1,7 @@
+version: 2
+
+data_tests:
+  - name: expected_anomaly_unmatched_customer_rate
+    description: "Expected anomaly (data-governance.md, 5.1): accounts without a CRM match < 35%."
+    config:
+      severity: warn

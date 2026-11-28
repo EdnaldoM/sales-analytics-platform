@@ -1,19 +1,43 @@
+# Contract enforced: column names and types are guaranteed for Power BI;
+# a breaking change fails the build instead of the dashboard (data-governance.md, section 5.2).
 version: 2
 
 models:
   - name: dim_product
-    description: Products (Type 1, current attributes), plus the unknown member (-1) for SKUs not found in the ERP (Q6).
+    description: >-
+      Products (Type 1, current attributes), plus the unknown member (-1) for SKUs not found in the ERP
+      (Q6).
+    config:
+      contract:
+        enforced: true
     columns:
       - name: product_key
-        data_tests: [unique, not_null]
+        data_type: varchar
+        data_tests:
+          - unique
+          - not_null
       - name: product_id
+        data_type: number(38,0)
         data_tests:
           - unique
           - not_null:
               config:
                 where: product_key <> '-1'
+      - name: sku
+        data_type: varchar
+      - name: product_name
+        data_type: varchar
       - name: brand
-        description: "'Unknown' when the ERP has no brand (Q10)."
-        data_tests: [not_null]
+        data_type: varchar
+        description: '''Unknown'' when the ERP has no brand (Q10).'
+        data_tests:
+          - not_null
+      - name: category_name
+        data_type: varchar
+      - name: parent_category_name
+        data_type: varchar
       - name: list_price
+        data_type: number(10,2)
         description: Current ERP list price. Sales use the transactional unit_price of the order item.
+      - name: is_active
+        data_type: boolean
