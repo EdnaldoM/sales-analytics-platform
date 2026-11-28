@@ -2,7 +2,7 @@
 
 > Living document that keeps the technical context of the project across work sessions. **Updated at the end of every stage.**
 >
-> **Current stage:** 4 (dbt) · **Status:** In progress · **Last completed:** Stage 3 (`v0.3.0`) · **Last updated:** 2026-11-28
+> **Current stage:** 5 (Governance) · **Status:** Planning · **Last completed:** Stage 4 (`v0.4.0`) · **Last updated:** 2026-11-28
 
 ## 1. Current architecture (summary)
 
@@ -93,6 +93,20 @@ Details: [docs/architecture/architecture-overview.md](docs/architecture/architec
 | D-50 | Sync mode *Incremental · Append + Deduped* (cursor `updated_at`, table primary key); dbt reads `RAW.<SYSTEM>.<TABLE>`; watermark `_AIRBYTE_EXTRACTED_AT`; Airbyte configured with Terraform; Airbyte kept, dlt documented as alternative (P-01, P-02, P-03, P-11) | [ADR-0016](docs/decisions/0016-airbyte-ingestion-configuration.md) |
 | D-51 | Snowflake destination: `NUMBER(38,9)` for decimals and `trim_space = false` (connector defaults are `FLOAT` and `true`); internal schema `AIRBYTE_INTERNAL`; manual schedule until Stage 6; new source columns propagated | `infrastructure/airbyte/main.tf` |
 
+### 2.6. Stage 4: dbt
+
+| # | Decision | Reference |
+|---|---|---|
+| D-52 | dbt Core **1.12** (not dbt v2), `dbt` dependency group in the uv project, project in `dbt/`, commands via `make dbt-*` | [ADR-0017](docs/decisions/0017-dbt-transformation-layer.md) |
+| D-53 | Developer access: key pair on the personal Snowflake user, role `TRANSFORMER`; profile uses the **login name** | ADR-0017 |
+| D-54 | `06_transform_grants.sql`: dbt roles read `RAW` source schemas (current and future tables), create schemas in `ANALYTICS_DEV` / `ANALYTICS` | `infrastructure/snowflake/setup/` |
+| D-55 | Schemas: `DBT_<DEVELOPER>_<FOLDER>` (dev), `CI_PR_<n>_<FOLDER>` (CI), `<FOLDER>` (prod) | `dbt/macros/generate_schema_name.sql` |
+| D-56 | `profiles.yml` versioned without secrets; targets dev, ci, prod | `dbt/profiles.yml` |
+| D-57 | Tests: generic per model, singular DQ-01…DQ-08 + integrity, unit tests for money and matching rules, source freshness | ADR-0017 |
+| D-58 | Conventions: YAML next to each model, import CTEs only for `ref`/`source`, no table aliases, no vertical alignment (SQLFluff in Stage 7) | [dbt/README.md](dbt/README.md) |
+| D-59 | `make dbt*` ignores `DBT_*` variables exported by the shell for other projects | `Makefile` |
+| D-60 | Incremental facts: `merge`, watermark = latest load of item or header, lookback 3 days, `on_schema_change = append_new_columns` (P-04); intermediate views except identity resolution (P-05) | ADR-0017 |
+
 ## 3. Pending decisions
 
 | # | Topic | Stage | Notes |
@@ -100,8 +114,8 @@ Details: [docs/architecture/architecture-overview.md](docs/architecture/architec
 | ~~P-01~~ | ~~Airbyte destination sync mode and dbt source tables~~ | — | Resolved: Append + Deduped, final tables (D-50) |
 | ~~P-02~~ | ~~Airbyte configuration as code~~ | — | Resolved: Terraform provider (D-50) |
 | ~~P-03~~ | ~~Incremental watermark~~ | — | Resolved: `_AIRBYTE_EXTRACTED_AT` (D-50) |
-| P-04 | `on_schema_change` setting for incremental models | 4 | |
-| P-05 | Intermediate model materializations | 4 | |
+| ~~P-04~~ | ~~`on_schema_change` for incremental models~~ | — | Resolved: `append_new_columns` (D-60) |
+| ~~P-05~~ | ~~Intermediate model materializations~~ | — | Resolved: views, identity resolution as table (D-60) |
 | P-06 | Grants mechanism: future grants vs dbt `grants` config; column vs tag-based masking | 5 | |
 | P-07 | Where the production `manifest.json` is stored for Slim CI | 7 | Artifact, release asset or Snowflake stage |
 | P-08 | SQLFluff templater (`dbt` vs `jinja`); adoption of pre-commit | 7 | |
@@ -111,7 +125,7 @@ Details: [docs/architecture/architecture-overview.md](docs/architecture/architec
 
 ## 4. Repository structure
 
-**Current (Stage 3):**
+**Current (Stage 4):**
 
 ```text
 .
@@ -124,6 +138,8 @@ Details: [docs/architecture/architecture-overview.md](docs/architecture/architec
 ├── infrastructure/postgres/ compose.yaml + init/ (databases, roles, tables, grants)
 ├── infrastructure/snowflake/ README + setup/ (01–05) + checks/ (setup_check, row_counts)
 ├── infrastructure/airbyte/  Terraform: versions · variables · main · outputs + .terraform.lock.hcl + tf.sh
+├── dbt/                     dbt_project · profiles · packages · macros · seeds · snapshots
+│                            models/{staging/<system>, intermediate, marts} (SQL + YAML pairs) · tests (DQ)
 ├── data_generator/          cli · config · catalog · records · timeutils · reference · orders
 │                            quality · simulate · seed · db
 ├── tests/                   conftest + test_money · test_determinism · test_invariants
@@ -135,7 +151,7 @@ Details: [docs/architecture/architecture-overview.md](docs/architecture/architec
     ├── governance/      data-governance.md
     ├── dataops/         dataops-strategy.md
     ├── modernization/   legacy-migration.md
-    ├── decisions/       README.md + ADR 0001–0016
+    ├── decisions/       README.md + ADR 0001–0017
     └── diagrams/        architecture-overview.drawio.svg
 ```
 
@@ -156,7 +172,7 @@ Versions are chosen and pinned in each stage after checking the official documen
 | Airbyte connectors | source-postgres 3.8.13 · destination-snowflake 5.2.3 | Pinned in the Terraform data sources; destination ≥ 5.x requires key pair or PAT |
 | Terraform · provider `airbytehq/airbyte` | 1.17.2 (Docker image `hashicorp/terraform`) · 1.3.3 | Provider locked in `.terraform.lock.hcl` |
 | Snowflake | Enterprise trial, AWS US East (N. Virginia) | Account created 2026-11-27 |
-| dbt Core / dbt-snowflake | TBD (Stage 4) | dbt-snowflake ≥ 1.10.6 |
+| dbt Core · dbt-snowflake · dbt_utils | 1.12.7 · 1.12.5 · 1.4.1 | Group `dbt` in `uv.lock`; package in `dbt/package-lock.yml`. dbt v2 not used (ADR-0017) |
 | Apache Airflow | TBD (Stage 6) | 3.x; Airbyte provider ≥ 6.x |
 | Power BI Desktop | TBD (Stage 8) | |
 
@@ -177,7 +193,7 @@ Versions are chosen and pinned in each stage after checking the official documen
 | 1. Business, modeling, architecture | ✅ Done | `v0.1.0` |
 | 2. Data generation | ✅ Done | `v0.2.0` |
 | 3. Snowflake + Airbyte | ✅ Done | `v0.3.0` |
-| 4. dbt | Not started | |
+| 4. dbt | ✅ Done | `v0.4.0` |
 | 5. Governance | Not started | |
 | 6. Airflow | Not started | |
 | 7. CI/CD | Not started | |
@@ -195,7 +211,10 @@ Commits are executed by the project owner. This table records them after confirm
 | 2026-11-24 | `6d47bee` | 2 | `feat: synthetic data generator for source systems (#3)` (PR B, squash: reference data, orders, quality issues, tests) |
 | 2026-11-25 | `8d2c900` | 2 | `feat: source activity simulation and stage 2 docs (#4)` (tag `v0.2.0`) |
 | 2026-11-27 | `91103f3` | 2 | `docs: add installation steps, tested versions and quick start (#5)` |
-| 2026-11-27 | PR #6 | 3 | Snowflake setup scripts, Airbyte install, Airbyte configuration as code, stage 3 docs (tag `v0.3.0`) |
+| 2026-11-27 | `8c98085` | 3 | `feat: snowflake setup and airbyte ingestion (stage 3) (#6)` (tag `v0.3.0`) |
+| 2026-11-28 | `116ade4` | 4 | `feat: dbt foundation (stage 4) (#7)`: grants, developer access, project skeleton |
+| 2026-11-28 | `91b70ef` | 4 | `feat: dbt silver layer (stage 4) (#8)`: staging, snapshot, intermediate, unit tests |
+| 2026-11-28 | PR #9 | 4 | Gold (dimensions, incremental facts), DQ tests, stage 4 docs (tag `v0.4.0`) |
 
 ## 8. Tests and validations executed
 
@@ -218,6 +237,15 @@ Commits are executed by the project owner. This table records them after confirm
 | 2026-11-27 | Full load, 3 connections: counts `RAW` vs PostgreSQL (11 tables); money columns not `FLOAT`; SKUs with spaces kept | ✅ identical counts; 0 `FLOAT`; 14,916 SKUs with spaces (Q5 preserved) |
 | 2026-11-27 | `make simulate` + incremental sync of the 3 connections (`row_counts.sql` vs `make stats`) | ✅ identical counts, `TOTAL_ROWS = DISTINCT_KEYS` on all 11 tables |
 | 2026-11-27 | Stage 3 cost (Snowsight, Cost Management) | ✅ `INGEST_WH` 0.59 credits for the whole stage (setup, test connection, full loads, incremental syncs) |
+| 2026-11-28 | `make dbt-debug` with the developer key pair | ✅ after using the login name (K-15) |
+| 2026-11-28 | Staging: effect of each cleaning rule | ✅ Q5 30,028 SKUs normalized; 962 orphan items (Q6); Q12 3,620 states fixed, 380 invalid; Q7 2,214 duplicate payments removed |
+| 2026-11-28 | Coupon allocation in SQL vs Python generator: refunds recomputed from the dbt allocation | ✅ 38,039 / 38,039 identical to the cent; DQ-01 0 mismatches in 400,400 orders |
+| 2026-11-28 | Survivorship and identity resolution | ✅ 943 CRM duplicates collapsed (Q3); 70% matched by reference, 15% by email, 14.9% unmatched (< 35%) |
+| 2026-11-28 | Full `make dbt-build` | ✅ 148 pass + 2 expected warnings (962 orphan SKUs), ~40 s |
+| 2026-11-28 | Independent reconciliation: Gold vs SQL on PostgreSQL | ✅ identical: 934,182 recognized items, gross $120,973,871.18, item discounts $2,254,049.70, coupons $2,369,208.07, refunds $4,240,229.92 |
+| 2026-11-28 | Incremental idempotency (no new data) and incremental vs full refresh after `make simulate` + Airbyte sync, lookback 0 | ✅ identical `hash_agg(*)` of both facts |
+| 2026-11-28 | Singular tests DQ-01…DQ-08 + integrity; DQ-05 on raw payments | ✅ all pass; without Q7 deduplication 1,883 orders (0.5%) would fail |
+| 2026-11-28 | Cost after Stage 4 (Snowsight) | ✅ total ~$2.20: `INGEST_WH` 0.70, `TRANSFORM_WH` 0.53, `COMPUTE_WH` 0.16 credits (K-16) |
 
 ## 9. Known issues and observations
 
@@ -236,17 +264,21 @@ Commits are executed by the project owner. This table records them after confirm
 | K-11 | Terraform provider `airbytehq/airbyte` 1.3.3 on a self-managed Airbyte: the default token path returns the web UI (HTML); `cron_time_zone` is unknown after apply when not set | `failed to decode token response`; connections marked tainted | Workarounds in `infrastructure/airbyte/versions.tf` (`token_url`) and `main.tf` (`cron_time_zone = "UTC"`). Re-check when upgrading the provider |
 | K-12 | Airbyte login email is `[not set]` after `abctl local install` | Confusing first login | `abctl local credentials --email <email>` |
 | K-13 | Airbyte makes the machine slow (CPU at start-up, ~4.7 GB RAM) | Slower Windows while it runs | `make airbyte-down`; `wsl --shutdown` returns memory to Windows (getting-started, troubleshooting) |
+| K-14 | The shell of machine 1 exports `DBT_DEFER`, `DBT_DEFER_STATE` and a git credential for another project (`~/.bashrc`, `~/.zshrc`) | dbt here tried to defer to another project's state | `make dbt*` unsets them (D-59); owner may move them to that project (direnv) |
+| K-15 | Trial user: NAME (lowercase at sign-up) differs from LOGIN_NAME (email); key-pair sign-in matches the login name | `JWT token is invalid`; unquoted lowercase names are read as uppercase | `DBT_SNOWFLAKE_USER` = login name; user renamed to uppercase; scripts quote `"<your_user>"` |
+| K-16 | `COMPUTE_WH` is created with every Snowflake account and used by worksheets | Small extra cost outside the project warehouses | `01_resource_monitor.sql` sets its auto-suspend to 60 s; covered by the resource monitor |
+| K-17 | Snowflake connector prints `FutureWarning` / `Unknown parameter` warnings in dbt output | Noise only | Accepted |
+| K-18 | `dbt show --inline` wraps the query in a `limit`: an inner `limit` is a syntax error | Ad-hoc queries fail | Use `--limit n` instead |
 
 ## 10. Next activities
 
-**Stage 4: dbt.** The plan is presented for approval before any implementation:
+**Stage 5: Governance.** The plan is presented for approval before any implementation:
 
-1. dbt Core + dbt-snowflake (≥ 1.10.6) in the uv project; profiles for dev (`ANALYTICS_DEV`, role `TRANSFORMER`) with key-pair authentication for the developer user.
-2. Snowflake grants for dbt: `TRANSFORMER` / `TRANSFORMER_PROD` read `RAW`, write `ANALYTICS_DEV` / `ANALYTICS` (extend `infrastructure/snowflake/`).
-3. Sources on `RAW.<SYSTEM>.<TABLE>` with freshness; staging models that clean quality issues Q1–Q12.
-4. Intermediate models (identity resolution, coupon allocation, cost lookup), CRM snapshot, Gold star schema (`fct_sales`, `fct_returns`, dimensions).
-5. Incremental facts with `merge` on `_AIRBYTE_EXTRACTED_AT` (data-model.md section 6); resolve P-04 and P-05.
-6. Tests: generic, singular (reconciliation with metrics-definition.md), unit tests for the money rules.
+1. `ANALYST` grants on `ANALYTICS.MARTS` only; `ANALYST_DEMO` user (`PERSON`, password + MFA); resolve P-06 (future grants vs dbt `grants` config; column vs tag-based masking).
+2. Dynamic masking policies on `dim_customer.email` and `dim_customer.phone` (partial masking, `IS_ROLE_IN_SESSION`), applied as code.
+3. First production build (`TRANSFORMER_PROD`, `ANALYTICS`) so that the governance tests run against prod objects; or tests in dev first if prod waits for Stage 6.
+4. Governance acceptance tests T-G1…T-G8 (data-governance.md, section 6.1) with saved evidence.
+5. Data quality thresholds and documentation (data-governance.md, section 5): source freshness, expected anomaly rates.
 
 ## 11. How to resume in a new session
 

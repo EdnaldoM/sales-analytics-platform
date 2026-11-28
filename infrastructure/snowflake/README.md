@@ -16,7 +16,7 @@ Every script is **idempotent**: `CREATE ... IF NOT EXISTS` creates an object onl
 
 | Order | File | Role | Creates |
 |---|---|---|---|
-| 1 | [setup/01_resource_monitor.sql](setup/01_resource_monitor.sql) | `ACCOUNTADMIN` | Monthly cap of 20 credits for the account |
+| 1 | [setup/01_resource_monitor.sql](setup/01_resource_monitor.sql) | `ACCOUNTADMIN` | Monthly cap of 20 credits for the account; default `COMPUTE_WH` suspends after 60 s |
 | 2 | [setup/02_roles.sql](setup/02_roles.sql) | `USERADMIN` | `LOADER`, `TRANSFORMER`, `TRANSFORMER_PROD`, `ANALYST` |
 | 3 | [setup/03_warehouses.sql](setup/03_warehouses.sql) | `SYSADMIN` | `INGEST_WH`, `TRANSFORM_WH`, `REPORTING_WH` (X-Small, auto-suspend 60 s) |
 | 4 | [setup/04_databases.sql](setup/04_databases.sql) | `SYSADMIN` | `RAW` (+ schemas owned by `LOADER`), `ANALYTICS`, `ANALYTICS_DEV` |

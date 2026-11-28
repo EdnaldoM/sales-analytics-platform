@@ -223,7 +223,7 @@ Not in any revenue metric: tax ($13.68) and shipping ($7.99). If the order had b
 
 ## 7. Data quality and reconciliation rules
 
-These rules become dbt tests in Stage 4.
+Implemented as dbt tests in Stage 4 (`dbt/tests/` and the model YAML files). All pass on the full dataset.
 
 | # | Rule | Test type |
 |---|---|---|

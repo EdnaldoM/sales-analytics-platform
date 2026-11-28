@@ -130,6 +130,7 @@ erDiagram
         number quarter
         number month
         varchar month_name
+        varchar year_month "YYYY-MM"
         number iso_week
         number day_of_week
         varchar day_name
@@ -247,7 +248,7 @@ Surrogate keys are **deterministic hashes** (`dbt_utils.generate_surrogate_key`)
 
 ## 6. Incremental strategy (facts)
 
-This is the core technical challenge of the transformation layer. Details are validated in Stage 4.
+This is the core technical challenge of the transformation layer. Implemented and validated in Stage 4 ([ADR-0017](../decisions/0017-dbt-transformation-layer.md)): an incremental run with no lookback gives the same result (hash of every column) as a full refresh.
 
 | Topic | Design |
 |---|---|
@@ -258,22 +259,22 @@ This is the core technical challenge of the transformation layer. Details are va
 | Idempotency | Running the same model twice gives the same result: `merge` updates instead of duplicating, and keys are deterministic |
 | Late-arriving data | A status change or return weeks after the order arrives with a new ingestion timestamp and is merged into the existing row |
 | Full refresh | `dbt build --full-refresh -s fct_sales` rebuilds from scratch. Used after logic changes that affect history, and periodically (see 5.2). Preceded by a zero-copy clone as a rollback point. |
-| Schema changes | `on_schema_change` setting chosen in Stage 4 (`append_new_columns` vs `fail`) |
+| Schema changes | `on_schema_change = append_new_columns` (P-04, ADR-0017): new columns are added; removed or retyped columns need a full refresh |
 | `append` strategy | Not used for facts: it cannot update existing rows (status changes). Discussed in Stage 4 for comparison. |
 
 ## 7. Model inventory
 
-| Layer | Model | Materialization *(Stage 4)* | Purpose |
+| Layer | Model | Materialization | Purpose |
 |---|---|---|---|
 | Staging | `stg_ecommerce__customers`, `__orders`, `__order_items`, `__payments`, `__returns`, `__return_items` | view | Typing, renaming, UTC → local time, normalization, payment webhook deduplication |
 | Staging | `stg_crm__customers`, `stg_crm__customer_contacts` | view | Local time handling, phone and email normalization |
 | Staging | `stg_erp__products`, `stg_erp__product_categories`, `stg_erp__product_cost_history` | view | Typing, SKU canonicalization |
 | Snapshot | `snap_crm__customers` | snapshot | Segment history |
 | Seed | `us_states` | seed (table) | State → division → region reference |
-| Intermediate | `int_crm__customers_deduplicated` | view / table | CRM survivorship |
+| Intermediate | `int_crm__customers_deduplicated` | view | CRM survivorship |
 | Intermediate | `int_customers__identity_resolved` | table | E-commerce ↔ CRM mapping |
 | Intermediate | `int_products__with_categories` | view | Flattened category hierarchy |
-| Intermediate | `int_order_items__enriched` | view / ephemeral | Coupon allocation, SKU match, cost at order date, recognition flag |
+| Intermediate | `int_order_items__enriched` | view | Coupon allocation, SKU match, cost at order date, recognition flag |
 | Intermediate | `int_return_items__refunded` | view | Refunded returns with keys of the original sale |
 | Marts | `dim_date`, `dim_geography`, `dim_product`, `dim_customer` | table | Dimensions |
 | Marts | `fct_sales`, `fct_returns` | **incremental** | Facts |
