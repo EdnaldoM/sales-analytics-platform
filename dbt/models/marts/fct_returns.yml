@@ -1,0 +1,54 @@
+version: 2
+
+models:
+  - name: fct_returns
+    description: >
+      Returns fact, one row per return item of a refunded return. Returns reduce Net Revenue
+      on the refund date (refund_date_key); order_date_key gives the cohort view. Keys are
+      those of the original sale. Incremental merge on return_item_id.
+    columns:
+      - name: return_item_id
+        data_tests: [unique, not_null]
+      - name: order_item_id
+        description: Links the return to the sale (fct_sales).
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('fct_sales')
+                field: order_item_id
+      - name: refund_date_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: order_date_key
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: customer_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customer')
+                field: customer_key
+      - name: product_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_product')
+                field: product_key
+      - name: geography_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_geography')
+                field: geography_key
+      - name: refund_amount
+        description: Amount refunded, net of tax.

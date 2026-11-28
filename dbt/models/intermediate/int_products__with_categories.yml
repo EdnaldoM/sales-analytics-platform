@@ -7,7 +7,8 @@ models:
       - name: product_id
         data_tests: [unique, not_null]
       - name: category_name
-        description: Top-level category.
+        description: The product's own category.
         data_tests: [not_null]
-      - name: subcategory_name
-        description: The product's own category (equal to category_name when the product sits on a top-level category).
+      - name: parent_category_name
+        description: Top-level category (equal to category_name when the product sits on a top-level category).
+        data_tests: [not_null]

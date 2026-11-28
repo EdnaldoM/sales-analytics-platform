@@ -1,0 +1,13 @@
+version: 2
+
+models:
+  - name: dim_geography
+    description: US states (+ DC) with census division and region, plus the unknown member (-1) for invalid states (Q12).
+    columns:
+      - name: geography_key
+        data_tests: [unique, not_null]
+      - name: census_region
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [Northeast, Midwest, South, West, Unknown]

@@ -29,6 +29,7 @@ final as (
         order_items_enriched.unit_cost,
         (return_items.quantity_returned * order_items_enriched.unit_cost)::number(12, 2) as returned_cost_amount,
         order_items_enriched.order_date,
+        order_items_enriched.order_ts_local,
         order_items_enriched.customer_id,
         order_items_enriched.product_id,
         order_items_enriched.sku,

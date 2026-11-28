@@ -1,0 +1,19 @@
+version: 2
+
+models:
+  - name: dim_product
+    description: Products (Type 1, current attributes), plus the unknown member (-1) for SKUs not found in the ERP (Q6).
+    columns:
+      - name: product_key
+        data_tests: [unique, not_null]
+      - name: product_id
+        data_tests:
+          - unique
+          - not_null:
+              config:
+                where: product_key <> '-1'
+      - name: brand
+        description: "'Unknown' when the ERP has no brand (Q10)."
+        data_tests: [not_null]
+      - name: list_price
+        description: Current ERP list price. Sales use the transactional unit_price of the order item.
