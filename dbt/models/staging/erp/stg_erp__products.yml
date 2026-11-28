@@ -1,0 +1,18 @@
+version: 2
+
+models:
+  - name: stg_erp__products
+    description: Product catalog, one row per product. The ERP SKU is the canonical format.
+    columns:
+      - name: product_id
+        data_tests: [unique, not_null]
+      - name: sku
+        data_tests: [unique, not_null]
+      - name: category_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_erp__product_categories')
+                field: category_id
+      - name: brand
+        description: Missing for ~5% of products (Q10).

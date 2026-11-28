@@ -1,0 +1,18 @@
+version: 2
+
+models:
+  - name: stg_crm__customers
+    description: CRM customers, one row per CRM record. Includes duplicates (Q3) and soft-deleted records (Q11).
+    columns:
+      - name: crm_customer_id
+        data_tests: [unique, not_null]
+      - name: customer_segment
+        description: Loyalty segment. Tracked over time by the snapshot snap_crm__customers.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [bronze, silver, gold, platinum]
+      - name: is_deleted
+        description: Soft delete (Q11). The record stays in the source and in the warehouse.
+      - name: updated_at_local
+        description: Local time without zone (CRM convention, Q8). Snapshot change detection uses the source column.

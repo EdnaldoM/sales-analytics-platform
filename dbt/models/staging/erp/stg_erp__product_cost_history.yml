@@ -1,0 +1,20 @@
+version: 2
+
+models:
+  - name: stg_erp__product_cost_history
+    description: Unit cost per product and validity period [valid_from, valid_to).
+    columns:
+      - name: cost_id
+        data_tests: [unique, not_null]
+      - name: product_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_erp__products')
+                field: product_id
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [product_id]
+          config:
+            where: is_current

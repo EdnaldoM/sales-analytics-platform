@@ -1,0 +1,13 @@
+version: 2
+
+seeds:
+  - name: us_states
+    description: US states and DC with census division and region (reference data for dim_geography and Q12).
+    config:
+      column_types:
+        state_code: varchar(2)
+    columns:
+      - name: state_code
+        data_tests: [unique, not_null]
+      - name: state_name
+        data_tests: [unique, not_null]

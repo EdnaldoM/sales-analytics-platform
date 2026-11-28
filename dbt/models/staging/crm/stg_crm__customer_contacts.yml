@@ -1,0 +1,25 @@
+version: 2
+
+models:
+  - name: stg_crm__customer_contacts
+    description: CRM emails and phones. contact_value is normalized by type (Q1 email, Q4 phone E.164).
+    columns:
+      - name: contact_id
+        data_tests: [unique, not_null]
+      - name: crm_customer_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_crm__customers')
+                field: crm_customer_id
+      - name: contact_type
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [email, phone]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [crm_customer_id, contact_type]
+          config:
+            where: is_primary
