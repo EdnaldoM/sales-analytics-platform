@@ -43,8 +43,20 @@ models:
       - name: is_recognized_sale
         description: True for paid, shipped and delivered orders.
         data_tests: [not_null]
+      - name: discount_amount
+        data_tests:
+          - dbt_utils.expression_is_true: # DQ-04: gross ≥ discount ≥ 0
+              arguments:
+                expression: "between 0 and gross_amount"
       - name: net_sales_amount
         description: gross_amount − discount_amount.
+      - name: unit_cost
+        description: ERP unit cost valid at the order date.
+        data_tests:
+          - not_null: # DQ-08: warn when a sold product has no cost at the order date
+              config:
+                severity: warn
+                where: product_key <> '-1'
       - name: _loaded_at
         description: Latest Airbyte load time of the item or its order. Incremental watermark.
         data_tests: [not_null]

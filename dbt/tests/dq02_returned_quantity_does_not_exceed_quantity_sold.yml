@@ -1,0 +1,5 @@
+version: 2
+
+data_tests:
+  - name: dq02_returned_quantity_does_not_exceed_quantity_sold
+    description: "DQ-02: total quantity returned per order item (rejected returns excluded) ≤ quantity sold."

@@ -1,0 +1,5 @@
+version: 2
+
+data_tests:
+  - name: dq06_gold_gross_revenue_matches_the_source
+    description: "DQ-06: Gold Gross Revenue = source order items total for recognized orders."

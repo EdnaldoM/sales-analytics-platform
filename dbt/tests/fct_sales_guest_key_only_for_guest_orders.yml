@@ -1,0 +1,5 @@
+version: 2
+
+data_tests:
+  - name: fct_sales_guest_key_only_for_guest_orders
+    description: "The unknown customer key (-1) is used exactly for guest checkout orders."
