@@ -243,7 +243,7 @@ make airbyte-apply         # applies it after you type "yes"
 | Schedule | Manual | Airflow triggers syncs from Stage 6. Until then: **Sync now** in the web UI |
 | Destination schema | `RAW.ECOMMERCE`, `RAW.CRM`, `RAW.ERP` | One schema per source database |
 | Decimal type | `NUMBER(38,9)` | The connector default (`FLOAT`) is approximate |
-| Trim whitespace | Off | The connector default trims text; Bronze keeps source values (quality issues Q1, Q6) |
+| Trim whitespace | Off | The connector default trims text; Bronze keeps source values (quality issues Q1, Q5) |
 
 The Terraform state (`terraform.tfstate`) stays in that folder, is git-ignored and contains secrets. If it is lost, `make airbyte-apply` creates duplicates: delete the old objects in the web UI first.
 

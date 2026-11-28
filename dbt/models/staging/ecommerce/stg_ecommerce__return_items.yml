@@ -1,0 +1,20 @@
+version: 2
+
+models:
+  - name: stg_ecommerce__return_items
+    description: Returned products, one row per order item in a return. refund_amount is net of tax.
+    columns:
+      - name: return_item_id
+        data_tests: [unique, not_null]
+      - name: return_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_ecommerce__returns')
+                field: return_id
+      - name: order_item_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_ecommerce__order_items')
+                field: order_item_id

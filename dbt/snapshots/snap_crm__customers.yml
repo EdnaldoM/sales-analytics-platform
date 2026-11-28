@@ -1,0 +1,21 @@
+version: 2
+
+# SCD Type 2 history of the CRM customers source (data-model.md, section 5.2).
+# Each run compares RAW.CRM.CUSTOMERS with the snapshot: when updated_at moved,
+# the old version is closed (dbt_valid_to) and a new one is inserted.
+# Snapshotting the source (not a model) records only business changes, never
+# changes caused by our own logic. Docs: https://docs.getdbt.com/docs/build/snapshots
+snapshots:
+  - name: snap_crm__customers
+    description: >
+      Version history of CRM customers (segment, status, soft delete). History starts
+      at the first snapshot run; earlier changes in the generated data are not known.
+    relation: source('crm', 'customers')
+    config:
+      unique_key: crm_customer_id
+      strategy: timestamp
+      updated_at: updated_at # CRM local time without zone (Q8); compared only with itself
+      dbt_valid_to_current: "'9999-12-31'::timestamp_ntz" # open version: far future instead of null
+    columns:
+      - name: crm_customer_id
+        data_tests: [not_null]

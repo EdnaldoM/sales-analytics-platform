@@ -1,0 +1,37 @@
+version: 2
+
+models:
+  - name: stg_ecommerce__orders
+    description: Order headers, one row per order, all statuses. Local business time (Q8) and state code (Q12).
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+      - name: order_number
+        data_tests: [unique, not_null]
+      - name: order_status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [pending_payment, paid, shipped, delivered, cancelled]
+      - name: order_ts_local
+        description: Order time in the business time zone (America/New_York), without zone.
+        data_tests: [not_null]
+      - name: order_date
+        description: Local order date. Revenue is recognized on this date (ADR-0004).
+        data_tests: [not_null]
+      - name: customer_id
+        description: Null for guest checkout (guest_email is set instead).
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_ecommerce__customers')
+                field: customer_id
+      - name: ship_state_raw
+        description: State as typed by the customer (Q12).
+      - name: ship_state_code
+        description: Two-letter state code from the us_states seed; null when the raw value is invalid (~0.1% of orders).
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('us_states')
+                field: state_code

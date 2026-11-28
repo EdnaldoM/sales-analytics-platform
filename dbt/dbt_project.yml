@@ -17,6 +17,11 @@ clean-targets: ["target", "dbt_packages", "logs"]
 flags:
   send_anonymous_usage_stats: false # no usage telemetry to dbt Labs
 
+vars:
+  # Business time zone of Cedar & Co. (docs/business/business-context.md).
+  # Dates in the Gold layer (order date, refund date) are local dates in this zone.
+  business_timezone: America/New_York
+
 # Folder -> schema and materialization. Schema names are built by
 # macros/generate_schema_name.sql: DBT_<DEVELOPER>_STAGING in dev, STAGING in prod.
 models:

@@ -1,0 +1,105 @@
+version: 2
+
+models:
+  - name: int_order_items__enriched
+    description: >
+      Order items with coupon allocation, discounts, net sales, recognition flag, ERP product
+      and unit cost at the order date. One row per order item, all statuses. Feeds fct_sales.
+    columns:
+      - name: order_item_id
+        data_tests: [unique, not_null]
+      - name: is_recognized_sale
+        description: True for paid, shipped and delivered orders (ADR-0004).
+      - name: allocated_order_discount_amount
+        description: Share of the order coupon, proportional to the item base (gross − item discount). Shares add up to the coupon (DQ-01).
+      - name: discount_amount
+        description: Item discount + allocated order coupon.
+        data_tests:
+          - dbt_utils.expression_is_true: # DQ-04: gross ≥ discount ≥ 0
+              arguments:
+                expression: "between 0 and gross_amount"
+      - name: net_sales_amount
+        description: gross_amount − discount_amount. Base for AOV and refunds.
+      - name: product_id
+        description: ERP product matched by normalized SKU; null for orphan SKUs (Q6, ~0.1%).
+        data_tests:
+          - not_null:
+              config:
+                severity: warn
+      - name: unit_cost
+        description: ERP unit cost valid at the local order date (valid_from ≤ order_date < valid_to).
+        data_tests:
+          - not_null: # DQ-08: cost missing only for orphan SKUs
+              config:
+                severity: warn
+
+unit_tests:
+  - name: test_coupon_allocation_matches_the_rounding_rule
+    description: >
+      Same cases as tests/test_money.py (Python generator). Shares are rounded to cents and
+      the residual goes to the largest base; on ties, to the first line.
+    model: int_order_items__enriched
+    given:
+      - input: ref('stg_ecommerce__order_items')
+        rows:
+          # order 1: bases 10, 10, 11, coupon 1.00 -> 0.32 + 0.32 + 0.35 = 0.99, residual to line 3
+          - { order_item_id: 11, order_id: 1, line_number: 1, quantity: 1, gross_amount: 10.00, item_discount_amount: 0 }
+          - { order_item_id: 12, order_id: 1, line_number: 2, quantity: 1, gross_amount: 10.00, item_discount_amount: 0 }
+          - { order_item_id: 13, order_id: 1, line_number: 3, quantity: 1, gross_amount: 11.00, item_discount_amount: 0 }
+          # order 2: bases 10, 10, 10 (tie), coupon 1.00 -> residual to line 1
+          - { order_item_id: 21, order_id: 2, line_number: 1, quantity: 1, gross_amount: 10.00, item_discount_amount: 0 }
+          - { order_item_id: 22, order_id: 2, line_number: 2, quantity: 1, gross_amount: 10.00, item_discount_amount: 0 }
+          - { order_item_id: 23, order_id: 2, line_number: 3, quantity: 1, gross_amount: 10.00, item_discount_amount: 0 }
+          # order 3: bases 75 (80 − 5 item discount) and 25, coupon 10.00 -> 7.50 and 2.50
+          - { order_item_id: 31, order_id: 3, line_number: 1, quantity: 1, gross_amount: 80.00, item_discount_amount: 5.00 }
+          - { order_item_id: 32, order_id: 3, line_number: 2, quantity: 1, gross_amount: 25.00, item_discount_amount: 0 }
+          # order 4: no coupon
+          - { order_item_id: 41, order_id: 4, line_number: 1, quantity: 2, gross_amount: 20.00, item_discount_amount: 0 }
+      - input: ref('stg_ecommerce__orders')
+        rows:
+          - { order_id: 1, order_status: paid, order_discount_amount: 1.00 }
+          - { order_id: 2, order_status: delivered, order_discount_amount: 1.00 }
+          - { order_id: 3, order_status: shipped, order_discount_amount: 10.00 }
+          - { order_id: 4, order_status: cancelled, order_discount_amount: 0 }
+      - input: ref('stg_erp__products')
+        rows: []
+      - input: ref('stg_erp__product_cost_history')
+        rows: []
+    expect:
+      rows:
+        - { order_item_id: 11, allocated_order_discount_amount: 0.32, net_sales_amount: 9.68, is_recognized_sale: true }
+        - { order_item_id: 12, allocated_order_discount_amount: 0.32, net_sales_amount: 9.68, is_recognized_sale: true }
+        - { order_item_id: 13, allocated_order_discount_amount: 0.36, net_sales_amount: 10.64, is_recognized_sale: true }
+        - { order_item_id: 21, allocated_order_discount_amount: 0.34, net_sales_amount: 9.66, is_recognized_sale: true }
+        - { order_item_id: 22, allocated_order_discount_amount: 0.33, net_sales_amount: 9.67, is_recognized_sale: true }
+        - { order_item_id: 23, allocated_order_discount_amount: 0.33, net_sales_amount: 9.67, is_recognized_sale: true }
+        - { order_item_id: 31, allocated_order_discount_amount: 7.50, net_sales_amount: 67.50, is_recognized_sale: true }
+        - { order_item_id: 32, allocated_order_discount_amount: 2.50, net_sales_amount: 22.50, is_recognized_sale: true }
+        - { order_item_id: 41, allocated_order_discount_amount: 0.00, net_sales_amount: 20.00, is_recognized_sale: false }
+
+  - name: test_unit_cost_is_the_one_valid_at_the_order_date
+    description: valid_from is inclusive, valid_to is exclusive; an open period (valid_to null) is the current cost.
+    model: int_order_items__enriched
+    given:
+      - input: ref('stg_ecommerce__order_items')
+        rows:
+          - { order_item_id: 1, order_id: 1, line_number: 1, sku: CK-1001, quantity: 2, gross_amount: 50.00, item_discount_amount: 0 }
+          - { order_item_id: 2, order_id: 2, line_number: 1, sku: CK-1001, quantity: 2, gross_amount: 50.00, item_discount_amount: 0 }
+          - { order_item_id: 3, order_id: 3, line_number: 1, sku: CK-9999, quantity: 1, gross_amount: 10.00, item_discount_amount: 0 }
+      - input: ref('stg_ecommerce__orders')
+        rows:
+          - { order_id: 1, order_status: paid, order_date: "2026-03-31", order_discount_amount: 0 } # last day of the old cost
+          - { order_id: 2, order_status: paid, order_date: "2026-04-01", order_discount_amount: 0 } # first day of the new cost
+          - { order_id: 3, order_status: paid, order_date: "2026-04-01", order_discount_amount: 0 } # orphan SKU (Q6)
+      - input: ref('stg_erp__products')
+        rows:
+          - { product_id: 7, sku: CK-1001 }
+      - input: ref('stg_erp__product_cost_history')
+        rows:
+          - { product_id: 7, unit_cost: 10.00, valid_from: "2025-01-01", valid_to: "2026-04-01" }
+          - { product_id: 7, unit_cost: 12.00, valid_from: "2026-04-01", valid_to: null }
+    expect:
+      rows:
+        - { order_item_id: 1, product_id: 7, unit_cost: 10.00, cost_amount: 20.00 }
+        - { order_item_id: 2, product_id: 7, unit_cost: 12.00, cost_amount: 24.00 }
+        - { order_item_id: 3, product_id: null, unit_cost: null, cost_amount: null }

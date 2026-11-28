@@ -1,0 +1,31 @@
+version: 2
+
+models:
+  - name: stg_ecommerce__order_items
+    description: Order lines, one row per product line. SKU normalized to the ERP format (Q5).
+    columns:
+      - name: order_item_id
+        data_tests: [unique, not_null]
+      - name: order_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_ecommerce__orders')
+                field: order_id
+      - name: sku_raw
+        description: SKU as stored by the e-commerce platform.
+      - name: sku
+        description: SKU in the ERP format (CK-1001). Orphan SKUs (Q6) keep a valid format but do not exist in the ERP.
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: "rlike '^[A-Z]+-[0-9]+$'"
+      - name: gross_amount
+        description: unit_price × quantity, before discounts and tax.
+      - name: item_discount_amount
+        data_tests:
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: "between 0 and gross_amount"

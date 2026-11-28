@@ -92,7 +92,7 @@ data "airbyte_connector_configuration" "snowflake" {
     number_data_type = "NUMBER(38,9)"
 
     # The default (true) trims leading and trailing spaces from text. Bronze must
-    # keep source values as they are: the spaces are planned quality issues (Q1, Q6).
+    # keep source values as they are: the spaces are planned quality issues (Q1, Q5).
     trim_space = false
 
     # Typed final tables (Direct Load), no legacy raw tables.

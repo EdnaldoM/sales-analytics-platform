@@ -1,0 +1,15 @@
+version: 2
+
+models:
+  - name: stg_ecommerce__payments
+    description: Payment attempts, one row per provider transaction. Webhook duplicates removed (Q7).
+    columns:
+      - name: payment_id
+        data_tests: [unique, not_null]
+      - name: provider_transaction_id
+        data_tests: [unique, not_null]
+      - name: payment_status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [authorized, captured, failed, refunded]

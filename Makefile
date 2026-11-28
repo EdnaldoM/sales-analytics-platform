@@ -29,7 +29,12 @@ TERRAFORM             := infrastructure/airbyte/tf.sh
 # profiles.yml is in dbt/ (versioned, no secrets). The private key path can be
 # overridden in the shell: make dbt-debug DBT_PRIVATE_KEY_PATH=/path/to/key.p8
 DBT_PRIVATE_KEY_PATH ?= $(HOME)/.snowflake/keys/dbt_dev.p8
-DBT := cd dbt && DBT_PROFILES_DIR=. DBT_PRIVATE_KEY_PATH=$(DBT_PRIVATE_KEY_PATH) uv run --env-file ../$(ENV_FILE) dbt
+# env -u: ignore dbt settings exported by the shell for other projects (defer,
+# state, git credentials), so this project always runs with its own configuration.
+DBT_ISOLATE := env -u DBT_DEFER -u DBT_DEFER_STATE -u DBT_STATE -u DBT_FAVOR_STATE \
+	-u DBT_ENV_SECRET_GIT_CREDENTIAL
+DBT := cd dbt && $(DBT_ISOLATE) DBT_PROFILES_DIR=. DBT_PRIVATE_KEY_PATH=$(DBT_PRIVATE_KEY_PATH) \
+	uv run --env-file ../$(ENV_FILE) dbt
 
 # Targets that are command names, not files
 .PHONY: help setup check-env up down ps logs psql reset seed simulate stats test lint format \

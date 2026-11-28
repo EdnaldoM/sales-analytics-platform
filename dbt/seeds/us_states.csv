@@ -1,0 +1,52 @@
+state_code,state_name,census_division,census_region
+AL,Alabama,East South Central,South
+AK,Alaska,Pacific,West
+AZ,Arizona,Mountain,West
+AR,Arkansas,West South Central,South
+CA,California,Pacific,West
+CO,Colorado,Mountain,West
+CT,Connecticut,New England,Northeast
+DE,Delaware,South Atlantic,South
+DC,District of Columbia,South Atlantic,South
+FL,Florida,South Atlantic,South
+GA,Georgia,South Atlantic,South
+HI,Hawaii,Pacific,West
+ID,Idaho,Mountain,West
+IL,Illinois,East North Central,Midwest
+IN,Indiana,East North Central,Midwest
+IA,Iowa,West North Central,Midwest
+KS,Kansas,West North Central,Midwest
+KY,Kentucky,East South Central,South
+LA,Louisiana,West South Central,South
+ME,Maine,New England,Northeast
+MD,Maryland,South Atlantic,South
+MA,Massachusetts,New England,Northeast
+MI,Michigan,East North Central,Midwest
+MN,Minnesota,West North Central,Midwest
+MS,Mississippi,East South Central,South
+MO,Missouri,West North Central,Midwest
+MT,Montana,Mountain,West
+NE,Nebraska,West North Central,Midwest
+NV,Nevada,Mountain,West
+NH,New Hampshire,New England,Northeast
+NJ,New Jersey,Middle Atlantic,Northeast
+NM,New Mexico,Mountain,West
+NY,New York,Middle Atlantic,Northeast
+NC,North Carolina,South Atlantic,South
+ND,North Dakota,West North Central,Midwest
+OH,Ohio,East North Central,Midwest
+OK,Oklahoma,West South Central,South
+OR,Oregon,Pacific,West
+PA,Pennsylvania,Middle Atlantic,Northeast
+RI,Rhode Island,New England,Northeast
+SC,South Carolina,South Atlantic,South
+SD,South Dakota,West North Central,Midwest
+TN,Tennessee,East South Central,South
+TX,Texas,West South Central,South
+UT,Utah,Mountain,West
+VT,Vermont,New England,Northeast
+VA,Virginia,South Atlantic,South
+WA,Washington,Pacific,West
+WV,West Virginia,South Atlantic,South
+WI,Wisconsin,East North Central,Midwest
+WY,Wyoming,Mountain,West

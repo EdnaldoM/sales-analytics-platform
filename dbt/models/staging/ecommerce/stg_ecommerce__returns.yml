@@ -1,0 +1,19 @@
+version: 2
+
+models:
+  - name: stg_ecommerce__returns
+    description: Return requests, one row per return, all statuses.
+    columns:
+      - name: return_id
+        data_tests: [unique, not_null]
+      - name: return_status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [requested, approved, received, refunded, rejected]
+      - name: refund_date
+        description: Local refund date; set only when the return is refunded. Returns reduce revenue on this date.
+        data_tests:
+          - not_null:
+              config:
+                where: return_status = 'refunded'

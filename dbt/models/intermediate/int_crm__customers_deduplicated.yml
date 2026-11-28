@@ -1,0 +1,45 @@
+version: 2
+
+models:
+  - name: int_crm__customers_deduplicated
+    description: >
+      CRM survivorship (Q3, Q11). One row per CRM record with its survivor: records sharing
+      the same primary email are one person; the survivor is the active, not deleted record
+      with the most recent update.
+    columns:
+      - name: crm_customer_id
+        data_tests: [unique, not_null]
+      - name: survivor_crm_customer_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_crm__customers')
+                field: crm_customer_id
+      - name: is_duplicated
+        description: True when the person has more than one CRM record (~2% of records, Q3).
+
+unit_tests:
+  - name: test_survivor_is_the_active_record_updated_last
+    model: int_crm__customers_deduplicated
+    given:
+      - input: ref('stg_crm__customers')
+        rows:
+          # person A: three records; the deleted one is the most recent but cannot survive
+          - { crm_customer_id: CRM-1, crm_status: active, is_deleted: false, updated_at_utc: "2026-01-01 10:00:00" }
+          - { crm_customer_id: CRM-2, crm_status: active, is_deleted: false, updated_at_utc: "2026-02-01 10:00:00" }
+          - { crm_customer_id: CRM-3, crm_status: active, is_deleted: true, updated_at_utc: "2026-03-01 10:00:00" }
+          # person B: no primary email, so it is its own survivor
+          - { crm_customer_id: CRM-4, crm_status: inactive, is_deleted: false, updated_at_utc: "2026-01-01 10:00:00" }
+      - input: ref('stg_crm__customer_contacts')
+        rows:
+          - { crm_customer_id: CRM-1, contact_type: email, contact_value: a@example.com, is_primary: true }
+          - { crm_customer_id: CRM-2, contact_type: email, contact_value: a@example.com, is_primary: true }
+          - { crm_customer_id: CRM-3, contact_type: email, contact_value: a@example.com, is_primary: true }
+          - { crm_customer_id: CRM-4, contact_type: phone, contact_value: "+12125550100", is_primary: true }
+    expect:
+      rows:
+        - { crm_customer_id: CRM-1, survivor_crm_customer_id: CRM-2, is_survivor: false, is_duplicated: true }
+        - { crm_customer_id: CRM-2, survivor_crm_customer_id: CRM-2, is_survivor: true, is_duplicated: true }
+        - { crm_customer_id: CRM-3, survivor_crm_customer_id: CRM-2, is_survivor: false, is_duplicated: true }
+        - { crm_customer_id: CRM-4, survivor_crm_customer_id: CRM-4, is_survivor: true, is_duplicated: false }

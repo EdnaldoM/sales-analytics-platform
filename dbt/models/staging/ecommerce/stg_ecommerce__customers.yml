@@ -1,0 +1,21 @@
+version: 2
+
+models:
+  - name: stg_ecommerce__customers
+    description: E-commerce customer accounts, one row per account. Emails normalized (Q1), phones in E.164 (Q4).
+    columns:
+      - name: customer_id
+        data_tests: [unique, not_null]
+      - name: email
+        description: Login email, lowercase and trimmed. Unique per account (source index on lower(trim(email))).
+        data_tests: [unique, not_null]
+      - name: phone_e164
+        description: Phone as '+1' followed by 10 digits; null when missing (Q10) or not a valid US number.
+        data_tests:
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: "rlike '^\\\\+1[0-9]{10}$'" # column-level: dbt_utils prefixes the column name
+              config:
+                where: phone_e164 is not null
+      - name: crm_customer_ref
+        description: CRM customer id (CRM-0001234). Missing for ~30% of accounts (Q2).
