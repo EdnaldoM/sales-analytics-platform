@@ -1,0 +1,36 @@
+version: 2
+
+models:
+  - name: dim_customer
+    description: >
+      E-commerce customer accounts, one row per version. Type 2 on customer_segment (from the
+      CRM snapshot of the matched survivor), Type 1 on the other attributes. Unknown member
+      (-1) for guest checkout. Email and phone are PII, masked for analysts in Stage 5.
+    columns:
+      - name: customer_key
+        description: hash(customer_id, valid_from); '-1' for guests.
+        data_tests: [unique, not_null]
+      - name: customer_segment
+        description: CRM loyalty segment valid in the period; 'unknown' when the account has no CRM match.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [bronze, silver, gold, platinum, unknown, guest]
+      - name: crm_match_method
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [crm_ref, email, unmatched, guest]
+      - name: valid_from
+        description: Local business time. The first version starts on 1900-01-01.
+        data_tests: [not_null]
+      - name: valid_to
+        description: Local business time, exclusive. The current version ends on 9999-12-31.
+        data_tests: [not_null]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [customer_id, valid_from]
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "valid_from < valid_to"

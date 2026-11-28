@@ -28,4 +28,9 @@ ALTER RESOURCE MONITOR ACCOUNT_MONTHLY_CAP SET
 -- Applies the monitor to every warehouse in the account.
 ALTER ACCOUNT SET RESOURCE_MONITOR = ACCOUNT_MONTHLY_CAP;
 
+-- COMPUTE_WH is created by Snowflake with every new account (owned by
+-- ACCOUNTADMIN) and used by worksheets by default. It is not part of the
+-- design; it suspends after 60 seconds idle, like the project warehouses.
+ALTER WAREHOUSE IF EXISTS COMPUTE_WH SET AUTO_SUSPEND = 60;
+
 SHOW RESOURCE MONITORS LIKE 'ACCOUNT_MONTHLY_CAP';

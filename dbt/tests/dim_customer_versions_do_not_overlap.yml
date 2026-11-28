@@ -1,0 +1,5 @@
+version: 2
+
+data_tests:
+  - name: dim_customer_versions_do_not_overlap
+    description: "dim_customer versions of an account are contiguous: no overlaps, no gaps."

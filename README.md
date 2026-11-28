@@ -2,7 +2,7 @@
 
 An end-to-end **Modern Data Stack** learning project: from synthetic operational data to a governed, tested and orchestrated analytics platform, built around one business metric, **Net Revenue**.
 
-> **Project status:** Stage 3 of 8 completed: documentation, synthetic source systems in PostgreSQL, and incremental ingestion into Snowflake with Airbyte, all configured as code. See [Roadmap](#roadmap) and [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
+> **Project status:** Stage 4 of 8 completed: synthetic source systems in PostgreSQL, incremental ingestion into Snowflake with Airbyte, and a tested dbt star schema (Silver and Gold) that reconciles to the cent with the sources. See [Roadmap](#roadmap) and [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
 >
 > Cedar & Co. is a **fictional company**. All data is synthetic, generated with Python and Faker.
 
@@ -174,9 +174,9 @@ sales-analytics-platform/
 ├── infrastructure/postgres/   # Stage 2: PostgreSQL container and init scripts
 ├── infrastructure/snowflake/  # Stage 3: Snowflake account setup (versioned SQL)
 ├── infrastructure/airbyte/    # Stage 3: Airbyte sources, destination, connections (Terraform)
+├── dbt/                       # Stage 4: dbt project (staging, intermediate, snapshot, marts, tests)
 │
 │   # planned (added stage by stage)
-├── dbt/                       # Stage 4: dbt project
 ├── airflow/                   # Stage 6: Dockerfile, Compose, DAGs
 ├── powerbi/                   # Stage 8: Power BI project (PBIP)
 └── .github/workflows/         # Stage 7: CI/CD
@@ -192,6 +192,7 @@ Every significant decision is recorded as an ADR with its context, alternatives 
 | Net Revenue recognition rules | [0004](docs/decisions/0004-net-revenue-recognition-rules.md) |
 | Cursor-based incremental ingestion instead of CDC | [0006](docs/decisions/0006-cursor-based-incremental-ingestion.md) |
 | Airbyte sync mode, watermark and configuration as code (Terraform) | [0016](docs/decisions/0016-airbyte-ingestion-configuration.md) |
+| dbt Core 1.12 (not v2), incremental facts, tests and conventions | [0017](docs/decisions/0017-dbt-transformation-layer.md) |
 | Separate sales and returns facts | [0013](docs/decisions/0013-separate-sales-and-returns-facts.md) |
 | Container image deployment model | [0010](docs/decisions/0010-container-image-deployment-model.md) |
 
@@ -204,8 +205,8 @@ Every significant decision is recorded as an ADR with its context, alternatives 
 | 1 | Business definition, requirements, data modeling, architecture | ✅ Done |
 | 2 | Data generation (Python + PostgreSQL) | ✅ Done |
 | 3 | Snowflake setup and Airbyte ingestion | ✅ Done |
-| 4 | dbt transformations and modeling | Next |
-| 5 | Governance and security | Planned |
+| 4 | dbt transformations and modeling | ✅ Done |
+| 5 | Governance and security | Next |
 | 6 | Airflow orchestration | Planned |
 | 7 | CI/CD with GitHub Actions | Planned |
 | 8 | Power BI, final validation, clean-clone test | Planned |

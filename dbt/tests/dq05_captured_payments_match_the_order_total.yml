@@ -1,0 +1,5 @@
+version: 2
+
+data_tests:
+  - name: dq05_captured_payments_match_the_order_total
+    description: "DQ-05: captured payments of a recognized order = net sales + tax + shipping (1 cent tolerance)."

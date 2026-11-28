@@ -1,6 +1,6 @@
 # Getting Started
 
-> **Status:** Stages 2–3 implemented (local source systems, Snowflake setup, Airbyte ingestion). Later sections are completed and validated in the stage that implements them · **Last updated:** 2026-11-27
+> **Status:** Stages 2–4 implemented (local source systems, Snowflake setup, Airbyte ingestion, dbt). Later sections are completed and validated in the stage that implements them · **Last updated:** 2026-11-27
 
 ## Quick start (new machine)
 
@@ -306,5 +306,6 @@ Known issues and fixes are added here as they are found during implementation.
 | `Missing .env` | `.env` is not versioned | `make setup`, then edit the passwords |
 | Machine slow while Airbyte runs | Airbyte uses ~5 GB of RAM and much CPU during start-up; WSL keeps memory it has used | `make airbyte-down` when not in use; `wsl --shutdown` (PowerShell) returns all memory to Windows |
 | Airbyte source check fails: host `sources-postgres` not found | PostgreSQL was recreated after Airbyte started and is not on the `kind` network | `make up` (reconnects it) |
+| A dbt command looks for another project's state or manifest | `DBT_DEFER`, `DBT_DEFER_STATE` or similar exported by the shell (`~/.bashrc`) for another project | `make dbt*` already ignores them; for other tools, keep per-project variables in that project (e.g. direnv) |
 | `make dbt-debug`: `JWT token is invalid` | `DBT_SNOWFLAKE_USER` is the user NAME, but key-pair sign-in matches the **LOGIN_NAME** | Use the `LOGIN_NAME` shown by `DESC USER <name>` (for trial accounts often the sign-up email) |
 | PostgreSQL 18 ignores a volume mounted at `/var/lib/postgresql/data` | PostgreSQL 18+ images keep data in `/var/lib/postgresql/<major>/docker` | The Compose file mounts the volume at `/var/lib/postgresql` (already done) |

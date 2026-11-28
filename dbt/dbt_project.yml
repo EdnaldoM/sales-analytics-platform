@@ -21,6 +21,12 @@ vars:
   # Business time zone of Cedar & Co. (docs/business/business-context.md).
   # Dates in the Gold layer (order date, refund date) are local dates in this zone.
   business_timezone: America/New_York
+  # Calendar of dim_date: covers the generated history and the next years.
+  calendar_start: "2024-01-01"
+  calendar_end: "2028-12-31"
+  # Incremental facts reprocess rows loaded in the last N days before the
+  # current watermark: safety margin for partial loads and retries (data-model.md, section 6).
+  incremental_lookback_days: 3
 
 # Folder -> schema and materialization. Schema names are built by
 # macros/generate_schema_name.sql: DBT_<DEVELOPER>_STAGING in dev, STAGING in prod.

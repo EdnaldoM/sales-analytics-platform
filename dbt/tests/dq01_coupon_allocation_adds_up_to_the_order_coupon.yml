@@ -1,0 +1,5 @@
+version: 2
+
+data_tests:
+  - name: dq01_coupon_allocation_adds_up_to_the_order_coupon
+    description: "DQ-01 (metrics-definition.md, section 7): coupon shares add up to the order coupon, to the cent."

@@ -1,0 +1,5 @@
+version: 2
+
+data_tests:
+  - name: dq03_refunds_only_for_recognized_sales
+    description: "DQ-03: refunds exist only for items of recognized sales."
