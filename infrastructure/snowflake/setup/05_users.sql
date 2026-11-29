@@ -9,7 +9,7 @@
 -- the web interface; it authenticates with a key pair. The private key stays on
 -- the machine that runs the program; Snowflake stores only the public key.
 --
--- DBT_PROD_SVC: Stage 5 (first production build). DBT_CI_SVC: Stage 7.
+-- DBT_PROD_SVC: Stage 5 (first production build). DBT_CI_SVC: Stage 7 (GitHub Actions).
 -- ANALYST_DEMO: Stage 8 (Power BI).
 -- =============================================================================
 
@@ -35,6 +35,16 @@ ALTER USER DBT_PROD_SVC SET
 
 GRANT ROLE TRANSFORMER_PROD TO USER DBT_PROD_SVC;
 
+CREATE USER IF NOT EXISTS DBT_CI_SVC TYPE = SERVICE;
+
+ALTER USER DBT_CI_SVC SET
+    TYPE = SERVICE
+    DEFAULT_ROLE = TRANSFORMER
+    DEFAULT_WAREHOUSE = TRANSFORM_WH
+    COMMENT = 'dbt in GitHub Actions: pull request builds in ANALYTICS_DEV.CI_PR_<n>_*';
+
+GRANT ROLE TRANSFORMER TO USER DBT_CI_SVC;
+
 -- -----------------------------------------------------------------------------
 -- Public key: done once per key, NOT part of the script run.
 -- 1. Generate the key pair (infrastructure/snowflake/README.md, step 2).
@@ -45,6 +55,7 @@ GRANT ROLE TRANSFORMER_PROD TO USER DBT_PROD_SVC;
 -- -----------------------------------------------------------------------------
 -- ALTER USER AIRBYTE_SVC SET RSA_PUBLIC_KEY = 'MIIBIjANBgkqh...';
 -- ALTER USER DBT_PROD_SVC SET RSA_PUBLIC_KEY = 'MIIBIjANBgkqh...';   (key: dbt_prod_svc.pub)
+-- ALTER USER DBT_CI_SVC SET RSA_PUBLIC_KEY = 'MIIBIjANBgkqh...';     (key: dbt_ci_svc.pub)
 
 -- has_rsa_public_key = true once a key is set.
 SHOW USERS LIKE '%_SVC';
