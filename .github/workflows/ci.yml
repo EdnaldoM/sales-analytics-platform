@@ -88,8 +88,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # Empty when the manifest workflow has never run on main (first CI/CD pull request)
           run_id=$(gh run list --repo "${{ github.repository }}" --workflow manifest.yml \
-            --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+            --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId' \
+            2>/dev/null || true)
           if [ -n "$run_id" ]; then
             gh run download "$run_id" --repo "${{ github.repository }}" --name prod-manifest --dir prod-manifest
           fi
