@@ -33,4 +33,4 @@ Transforms `RAW` (Bronze, loaded by Airbyte) into Silver and Gold in Snowflake. 
 - PII columns are declared in the model YAML: `config: meta: {pii: email}` (or `phone`). The marts post-hook `apply_pii_tags` tags them with `GOVERNANCE.TAGS.PII`, whose masking policy hides them from analysts ([ADR-0018](../docs/decisions/0018-access-and-pii-masking.md)).
 - Gold models have enforced contracts: every column has a `data_type`.
 
-These rules will be enforced by SQLFluff in Stage 7 (CI): for example `aliasing.forbid` (AL07, no table aliases) and `layout.spacing` (LT01, no extra spaces).
+These rules are enforced by SQLFluff (`make lint-sql`, and in CI on every pull request): `aliasing.forbid` (AL07, no table aliases) and `layout.spacing` (LT01, no extra spaces), plus the core rules. Configuration: [.sqlfluff](.sqlfluff).

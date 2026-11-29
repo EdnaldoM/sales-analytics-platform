@@ -30,9 +30,9 @@ return_items as (
     from return_items_refunded
     {% if is_incremental() %}
     where greatest(return_item_loaded_at, return_loaded_at) > (
-        select dateadd(day, -{{ var('incremental_lookback_days') }}, max(_loaded_at))
-        from {{ this }}
-    )
+            select dateadd(day, -{{ var('incremental_lookback_days') }}, max(_loaded_at))
+            from {{ this }}
+        )
     {% endif %}
 ),
 
@@ -62,8 +62,8 @@ final as (
     from return_items
     left join dim_customer
         on return_items.customer_id = dim_customer.customer_id
-        and return_items.order_ts_local >= dim_customer.valid_from
-        and return_items.order_ts_local < dim_customer.valid_to
+            and return_items.order_ts_local >= dim_customer.valid_from
+            and return_items.order_ts_local < dim_customer.valid_to
 )
 
 select * from final

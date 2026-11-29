@@ -25,9 +25,9 @@ deduplicated as (
     select *
     from renamed
     qualify row_number() over (
-        partition by provider_transaction_id
-        order by created_at_utc, payment_id
-    ) = 1
+            partition by provider_transaction_id
+            order by created_at_utc, payment_id
+        ) = 1
 )
 
 select * from deduplicated

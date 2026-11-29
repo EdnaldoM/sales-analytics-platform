@@ -40,16 +40,18 @@ DBT := cd dbt && $(DBT_ISOLATE) DBT_PROFILES_DIR=. DBT_PRIVATE_KEY_PATH=$(DBT_PR
 
 # Airflow (local): image built from airflow/Dockerfile, run with airflow/compose.yaml
 AIRFLOW_IMAGE ?= sales-analytics-airflow:dev
+# Released images (release workflow, on version tags); GHCR names are lowercase
+GHCR_IMAGE ?= ghcr.io/ednaldom/sales-analytics-airflow
 AIRFLOW_COMPOSE := AIRFLOW_UID=$$(id -u) AIRFLOW_IMAGE=$(AIRFLOW_IMAGE) \
 	docker compose --env-file $(ENV_FILE) -f airflow/compose.yaml
 UV_EXPORT := uv export --no-default-groups --no-hashes --no-header --no-annotate --format requirements-txt
 
 # Targets that are command names, not files
 .PHONY: help setup check-env up down ps logs psql reset seed simulate stats test lint format \
-	airbyte-up airbyte-down airbyte-credentials airbyte-upgrade airbyte-network \
+	airbyte-up airbyte-down airbyte-credentials airbyte-upgrade airbyte-network airbyte-no-autostart \
 	airbyte-plan airbyte-apply \
 	dbt dbt-deps dbt-debug dbt-build dbt-build-prod dbt-freshness dbt-docs governance-test \
-	airflow-requirements airflow-build airflow-up airflow-down airflow-logs airflow-test airbyte-connection-ids
+	airflow-requirements airflow-build airflow-up airflow-down airflow-logs airflow-test airbyte-connection-ids lint-sql deploy
 
 help: ## Show this list of commands
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) \
@@ -116,10 +118,19 @@ airbyte-up: up ## Install Airbyte on the first run, start it afterwards (http://
 	else \
 		abctl local install --chart-version $(AIRBYTE_CHART_VERSION) --port $(AIRBYTE_PORT) --no-browser; \
 	fi
+	@$(MAKE) --no-print-directory airbyte-no-autostart
 	@$(MAKE) --no-print-directory airbyte-network
 
 airbyte-down: ## Stop Airbyte (configuration and sync history are kept)
 	docker stop $(AIRBYTE_NODE)
+	@$(MAKE) --no-print-directory airbyte-no-autostart
+
+# Internal helper: kind creates its container with restart policy "on-failure".
+# After `wsl --shutdown` or a Docker restart, Docker would start Airbyte again
+# (~5 GB of RAM) and the cluster often comes back half-broken. "no" = Airbyte
+# starts only with `make airbyte-up`.
+airbyte-no-autostart:
+	@docker update --restart=no $(AIRBYTE_NODE) >/dev/null 2>&1 || true
 
 airbyte-credentials: ## Show the Airbyte login (email, password) and API client id and secret
 	abctl local credentials
@@ -207,6 +218,12 @@ airflow-test: ## Check that every DAG imports without errors (runs inside the im
 		-v ./airflow/tests:/opt/tests:ro $(AIRFLOW_IMAGE) \
 		/opt/tests/check_dags.py
 
+deploy: check-env ## Run a RELEASED image from GHCR (built by the release workflow): make deploy VERSION=vX.Y.Z
+	@test -n "$(VERSION)" || { echo "Usage: make deploy VERSION=vX.Y.Z"; exit 1; }
+	docker pull $(GHCR_IMAGE):$(VERSION)
+	$(MAKE) --no-print-directory airflow-up AIRFLOW_IMAGE=$(GHCR_IMAGE):$(VERSION)
+	@echo "Airflow is running $(GHCR_IMAGE):$(VERSION). Rollback: make deploy VERSION=<previous tag>"
+
 airbyte-connection-ids: check-env ## Print the Airbyte connection ids as one line of JSON (for AIRBYTE_CONNECTION_IDS)
 	@$(TERRAFORM) output -json connection_ids 2>/dev/null | tr -d ' \n'; echo
 
@@ -219,6 +236,9 @@ test: ## Run the automated tests (no database needed)
 lint: ## Check Python code style and common bugs (ruff)
 	uv run ruff check .
 	uv run ruff format --check .
+
+lint-sql: ## Check the dbt SQL style (SQLFluff, conventions in dbt/README.md). FIX=1 applies fixes
+	cd dbt && uv run sqlfluff $(if $(FIX),fix -f,lint) models tests --config .sqlfluff
 
 format: ## Fix Python formatting and auto-fixable issues (ruff)
 	uv run ruff format .

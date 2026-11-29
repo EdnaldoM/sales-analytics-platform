@@ -1,0 +1,43 @@
+# SQLFluff: SQL style for the dbt project (conventions in dbt/README.md, ADR-0020).
+# Run: make lint-sql (and in CI on every pull request).
+[sqlfluff]
+dialect = snowflake
+# jinja templater: renders refs, sources and macros without a Snowflake connection,
+# so the lint needs no credentials (P-08).
+templater = jinja
+# core rules + AL07: no table aliases (joins use the CTE names)
+rules = core, AL07
+max_line_length = 120
+
+[sqlfluff:templater:jinja]
+apply_dbt_builtins = True
+load_macros_from_path = macros
+# Python stand-ins for dbt_utils macros (dbt packages need the dbt templater)
+library_path = sqlfluff_libs
+
+[sqlfluff:templater:jinja:context]
+business_timezone = America/New_York
+
+[sqlfluff:indentation]
+indented_joins = False
+indented_using_on = True
+# `where a` / `and b` and `on a` / `and b`: first condition on the keyword line
+implicit_indents = allow
+# {% if is_incremental() %} blocks do not add an indent level
+template_blocks_indent = False
+
+[sqlfluff:rules:capitalisation.keywords]
+capitalisation_policy = lower
+
+[sqlfluff:rules:capitalisation.functions]
+extended_capitalisation_policy = lower
+
+[sqlfluff:rules:capitalisation.literals]
+capitalisation_policy = lower
+
+[sqlfluff:rules:capitalisation.types]
+extended_capitalisation_policy = lower
+
+[sqlfluff:rules:aliasing.forbid]
+# AL07 is off for every dialect unless forced
+force_enable = True

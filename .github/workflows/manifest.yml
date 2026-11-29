@@ -1,0 +1,39 @@
+# Production manifest for Slim CI (P-07): on every push to main, `dbt parse --target prod`
+# writes manifest.json, the description of every model as it is in production.
+# Pull request CI downloads it to build only what changed (state:modified+) and to
+# read unchanged models from production (--defer). Parsing needs no Snowflake connection.
+name: manifest
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  manifest:
+    runs-on: ubuntu-latest
+    env:
+      DBT_TARGET: prod
+      DBT_PROFILES_DIR: .
+      SNOWFLAKE_ACCOUNT: parse-only # not used: parse does not connect
+      DBT_PRIVATE_KEY_PATH: /dev/null
+      DBT_SEND_ANONYMOUS_USAGE_STATS: "false"
+    defaults:
+      run:
+        working-directory: dbt
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run dbt deps
+      - run: uv run dbt parse
+      - uses: actions/upload-artifact@v7
+        with:
+          name: prod-manifest
+          path: dbt/target/manifest.json
+          retention-days: 90
