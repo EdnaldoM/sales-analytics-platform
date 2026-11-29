@@ -1,0 +1,104 @@
+# Continuous integration: every pull request to main (docs/dataops/dataops-strategy.md, section 6).
+# Branch protection requires these jobs to pass before merging.
+name: ci
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read # download the production manifest artifact (dbt job)
+
+concurrency: # a new push to the same PR cancels the previous run
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: python (ruff + pytest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - run: make lint
+      - run: make test
+
+  sql-lint:
+    name: sql-lint (sqlfluff)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - run: make lint-sql
+
+  airflow-image:
+    name: airflow-image (build + DAG check)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - name: Build the image (not pushed)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: airflow/Dockerfile
+          tags: sales-analytics-airflow:ci
+          load: true
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - run: make airflow-test AIRFLOW_IMAGE=sales-analytics-airflow:ci
+
+  dbt:
+    name: dbt (slim CI)
+    runs-on: ubuntu-latest
+    # Secrets are not available to pull requests from forks
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    env:
+      DBT_TARGET: ci
+      DBT_PROFILES_DIR: .
+      DBT_CI_PR_NUMBER: ${{ github.event.number || github.run_id }}
+      DBT_PRIVATE_KEY_PATH: /tmp/dbt_ci_svc.p8
+      SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+      DBT_SEND_ANONYMOUS_USAGE_STATS: "false"
+    defaults:
+      run:
+        working-directory: dbt
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Private key of DBT_CI_SVC (from a GitHub secret, deleted with the runner)
+        env:
+          DBT_CI_PRIVATE_KEY: ${{ secrets.DBT_CI_PRIVATE_KEY }}
+        run: |
+          printf '%s\n' "$DBT_CI_PRIVATE_KEY" > "$DBT_PRIVATE_KEY_PATH"
+          chmod 600 "$DBT_PRIVATE_KEY_PATH"
+      - name: Production manifest (latest successful run of the manifest workflow on main)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run_id=$(gh run list --repo "${{ github.repository }}" --workflow manifest.yml \
+            --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          if [ -n "$run_id" ]; then
+            gh run download "$run_id" --repo "${{ github.repository }}" --name prod-manifest --dir prod-manifest
+          fi
+          ls prod-manifest 2>/dev/null || echo "No production manifest: full build"
+      - run: uv run dbt deps
+      - name: dbt build (modified models and their children, unchanged parents read from production)
+        run: |
+          if [ -f prod-manifest/manifest.json ]; then
+            uv run dbt build --select state:modified+ --defer --state prod-manifest
+          else
+            uv run dbt build
+          fi

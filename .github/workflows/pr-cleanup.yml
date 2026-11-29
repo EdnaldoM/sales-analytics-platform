@@ -1,0 +1,42 @@
+# When a pull request is closed (merged or not), drop the Snowflake schemas its CI
+# created in ANALYTICS_DEV (CI_PR_<n>, CI_PR_<n>_STAGING, ...).
+name: pr-cleanup
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  drop-ci-schemas:
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    env:
+      DBT_TARGET: ci
+      DBT_PROFILES_DIR: .
+      DBT_CI_PR_NUMBER: ${{ github.event.number }}
+      DBT_PRIVATE_KEY_PATH: /tmp/dbt_ci_svc.p8
+      SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+      DBT_SEND_ANONYMOUS_USAGE_STATS: "false"
+    defaults:
+      run:
+        working-directory: dbt
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Private key of DBT_CI_SVC
+        env:
+          DBT_CI_PRIVATE_KEY: ${{ secrets.DBT_CI_PRIVATE_KEY }}
+        run: |
+          printf '%s\n' "$DBT_CI_PRIVATE_KEY" > "$DBT_PRIVATE_KEY_PATH"
+          chmod 600 "$DBT_PRIVATE_KEY_PATH"
+      - run: uv run dbt deps
+      - name: Drop CI_PR_<n> schemas
+        run: |
+          uv run dbt run-operation drop_ci_schemas --args "{pr_number: $DBT_CI_PR_NUMBER}"
