@@ -38,11 +38,18 @@ DBT_ISOLATE := env -u DBT_DEFER -u DBT_DEFER_STATE -u DBT_STATE -u DBT_FAVOR_STA
 DBT := cd dbt && $(DBT_ISOLATE) DBT_PROFILES_DIR=. DBT_PRIVATE_KEY_PATH=$(DBT_PRIVATE_KEY_PATH) \
 	uv run --env-file ../$(ENV_FILE) dbt
 
+# Airflow (local): image built from airflow/Dockerfile, run with airflow/compose.yaml
+AIRFLOW_IMAGE ?= sales-analytics-airflow:dev
+AIRFLOW_COMPOSE := AIRFLOW_UID=$$(id -u) AIRFLOW_IMAGE=$(AIRFLOW_IMAGE) \
+	docker compose --env-file $(ENV_FILE) -f airflow/compose.yaml
+UV_EXPORT := uv export --no-default-groups --no-hashes --no-header --no-annotate --format requirements-txt
+
 # Targets that are command names, not files
 .PHONY: help setup check-env up down ps logs psql reset seed simulate stats test lint format \
 	airbyte-up airbyte-down airbyte-credentials airbyte-upgrade airbyte-network \
 	airbyte-plan airbyte-apply \
-	dbt dbt-deps dbt-debug dbt-build dbt-build-prod dbt-freshness dbt-docs governance-test
+	dbt dbt-deps dbt-debug dbt-build dbt-build-prod dbt-freshness dbt-docs governance-test \
+	airflow-requirements airflow-build airflow-up airflow-down airflow-logs airflow-test airbyte-connection-ids
 
 help: ## Show this list of commands
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) \
@@ -174,6 +181,34 @@ dbt-docs: check-env dbt-deps ## Generate the documentation site and open it at h
 
 dbt: check-env ## Run any dbt command. Example: make dbt ARGS="run --select stg_ecommerce__orders"
 	$(DBT) $(ARGS)
+
+# ---------------------------------------------------------------
+# Airflow (local orchestration: needs Airbyte and PostgreSQL running)
+# ---------------------------------------------------------------
+airflow-requirements: ## Export pinned dbt and generator requirements from uv.lock for the image
+	$(UV_EXPORT) --group dbt -o airflow/requirements-dbt.txt
+	$(UV_EXPORT) --group generator -o airflow/requirements-generator.txt
+
+airflow-build: ## Build the Airflow image (Airflow + providers + dbt venv + DAGs + dbt project)
+	docker build -f airflow/Dockerfile -t $(AIRFLOW_IMAGE) .
+
+airflow-up: check-env airbyte-up ## Start Airflow at http://localhost:8080 (user admin, password AIRFLOW_ADMIN_PASSWORD)
+	mkdir -p airflow/logs
+	$(AIRFLOW_COMPOSE) up -d --wait
+
+airflow-down: check-env ## Stop Airflow (the metadata database volume is kept)
+	$(AIRFLOW_COMPOSE) down
+
+airflow-logs: check-env ## Follow the scheduler logs, where tasks run (Ctrl+C to exit)
+	$(AIRFLOW_COMPOSE) logs -f airflow-scheduler
+
+airflow-test: ## Check that every DAG imports without errors (runs inside the image)
+	docker run --rm --entrypoint python -e AIRFLOW__CORE__LOAD_EXAMPLES=false \
+		-v ./airflow/tests:/opt/tests:ro $(AIRFLOW_IMAGE) \
+		/opt/tests/check_dags.py
+
+airbyte-connection-ids: check-env ## Print the Airbyte connection ids as one line of JSON (for AIRBYTE_CONNECTION_IDS)
+	@$(TERRAFORM) output -json connection_ids 2>/dev/null | tr -d ' \n'; echo
 
 # ---------------------------------------------------------------
 # Code quality

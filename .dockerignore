@@ -1,0 +1,11 @@
+# Build context for airflow/Dockerfile is the repository root: send only what the image needs.
+*
+!airflow/Dockerfile
+!airflow/requirements-*.txt
+!airflow/dags/
+!dbt/
+!data_generator/
+dbt/target/
+dbt/dbt_packages/
+dbt/logs/
+**/__pycache__/
