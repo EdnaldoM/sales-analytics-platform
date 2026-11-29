@@ -5,13 +5,13 @@ with source as (
 
 renamed as (
     select
-        category_id::number as category_id,
-        category_code,
-        category_name,
-        parent_category_id::number as parent_category_id,
-        updated_at as updated_at_local,
-        _airbyte_extracted_at as _loaded_at
-    from source
+        src.category_id::number as category_id,
+        src.category_code,
+        src.category_name,
+        src.parent_category_id::number as parent_category_id,
+        src.updated_at as updated_at_local,
+        src._airbyte_extracted_at as _loaded_at
+    from source as src
 )
 
 select * from renamed
