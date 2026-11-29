@@ -25,6 +25,7 @@ An ADR records **one significant decision**: the context that motivated it, the 
 | [0017](0017-dbt-transformation-layer.md) | dbt transformation layer | Accepted | 2026-11-28 |
 | [0018](0018-access-and-pii-masking.md) | Access grants and tag-based PII masking | Accepted | 2026-11-28 |
 | [0019](0019-airflow-local-deployment.md) | Airflow image, local deployment and pipeline DAG | Accepted | 2026-11-28 |
+| [0020](0020-ci-cd-with-github-actions.md) | CI/CD with GitHub Actions | Accepted | 2026-11-29 |
 
 ## Statuses
 
