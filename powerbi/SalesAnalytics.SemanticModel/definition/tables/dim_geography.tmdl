@@ -1,0 +1,43 @@
+/// US states with census division and region; "Unknown" for invalid shipping states.
+table dim_geography
+
+	column geography_key
+		dataType: string
+		isHidden
+		summarizeBy: none
+		sourceColumn: geography_key
+
+	column state_code
+		dataType: string
+		summarizeBy: none
+		sourceColumn: state_code
+		dataCategory: StateOrProvince
+
+	column state_name
+		dataType: string
+		summarizeBy: none
+		sourceColumn: state_name
+		dataCategory: StateOrProvince
+
+	column census_division
+		dataType: string
+		summarizeBy: none
+		sourceColumn: census_division
+
+	column census_region
+		dataType: string
+		summarizeBy: none
+		sourceColumn: census_region
+
+	partition dim_geography = m
+		mode: import
+		source =
+				let
+				    Source = Snowflake.Databases(SnowflakeServer, SnowflakeWarehouse, [Role = SnowflakeRole, Implementation = "2.0"]),
+				    Database = Source{[Name = SnowflakeDatabase, Kind = "Database"]}[Data],
+				    Marts = Database{[Name = "MARTS", Kind = "Schema"]}[Data],
+				    Data = Marts{[Name = "DIM_GEOGRAPHY", Kind = "Table"]}[Data],
+				    // Snowflake returns uppercase names; the model uses the dbt (lowercase) names
+				    Renamed = Table.TransformColumnNames(Data, Text.Lower)
+				in
+				    Renamed

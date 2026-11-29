@@ -1,0 +1,229 @@
+/// Sales fact: one row per order item, all order statuses. Revenue measures use only recognized sales.
+table fct_sales
+
+	/// Quantity × unit price of recognized sales (paid, shipped, delivered), before discounts. By order date.
+	measure 'Gross Revenue' = CALCULATE ( SUM ( fct_sales[gross_amount] ), KEEPFILTERS ( fct_sales[is_recognized_sale] = TRUE () ) )
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		displayFolder: Revenue
+
+	/// Item discounts + allocated order coupons of recognized sales. By order date.
+	measure Discounts = CALCULATE ( SUM ( fct_sales[discount_amount] ), KEEPFILTERS ( fct_sales[is_recognized_sale] = TRUE () ) )
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		displayFolder: Revenue
+
+	/// Gross Revenue − Discounts: value effectively sold, before returns. Base for AOV.
+	measure 'Net Sales' = [Gross Revenue] - [Discounts]
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		displayFolder: Revenue
+
+	/// Primary metric: Gross Revenue − Discounts − Returns. Sales by order date, returns by refund date (metrics-definition.md, section 4).
+	measure 'Net Revenue' = [Gross Revenue] - [Discounts] - [Returns]
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		displayFolder: Revenue
+
+	/// Distinct recognized orders.
+	measure Orders = CALCULATE ( DISTINCTCOUNT ( fct_sales[order_id] ), KEEPFILTERS ( fct_sales[is_recognized_sale] = TRUE () ) )
+		formatString: #,0
+		displayFolder: Orders
+
+	/// Average Order Value: Net Sales per recognized order (before returns).
+	measure AOV = DIVIDE ( [Net Sales], [Orders] )
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		displayFolder: Orders
+
+	/// Net Revenue of the previous month.
+	measure 'Net Revenue PM' = CALCULATE ( [Net Revenue], DATEADD ( dim_date[date], -1, MONTH ) )
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		displayFolder: Growth
+
+	/// Month-over-month change in Net Revenue. Compare complete months only.
+	measure 'Revenue Growth MoM %' = DIVIDE ( [Net Revenue] - [Net Revenue PM], [Net Revenue PM] )
+		formatString: 0.0%
+		displayFolder: Growth
+
+	/// Net Revenue of the same period last year.
+	measure 'Net Revenue PY' = CALCULATE ( [Net Revenue], SAMEPERIODLASTYEAR ( dim_date[date] ) )
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		displayFolder: Growth
+
+	/// Year-over-year change in Net Revenue.
+	measure 'Revenue Growth YoY %' = DIVIDE ( [Net Revenue] - [Net Revenue PY], [Net Revenue PY] )
+		formatString: 0.0%
+		displayFolder: Growth
+
+	/// Cost of recognized items sold, frozen at the order date.
+	measure 'COGS Sold' = CALCULATE ( SUM ( fct_sales[cost_amount] ), KEEPFILTERS ( fct_sales[is_recognized_sale] = TRUE () ) )
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		displayFolder: Margin
+
+	/// Net cost of goods sold: cost sold − cost of refunded returns.
+	measure COGS = [COGS Sold] - [COGS Returned]
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		displayFolder: Margin
+
+	/// Net Revenue − COGS.
+	measure 'Gross Margin' = [Net Revenue] - [COGS]
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		displayFolder: Margin
+
+	/// Gross Margin / Net Revenue.
+	measure 'Gross Margin %' = DIVIDE ( [Gross Margin], [Net Revenue] )
+		formatString: 0.0%
+		displayFolder: Margin
+
+	/// Discounts / Gross Revenue.
+	measure 'Discount Rate' = DIVIDE ( [Discounts], [Gross Revenue] )
+		formatString: 0.0%
+		displayFolder: Revenue
+
+	/// Net value of cancelled orders. Never part of Gross Revenue.
+	measure 'Cancelled Order Value' = CALCULATE ( SUM ( fct_sales[net_sales_amount] ), KEEPFILTERS ( fct_sales[order_status] = "cancelled" ) )
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		displayFolder: Orders
+
+	column order_item_id
+		dataType: int64
+		isHidden
+		summarizeBy: none
+		sourceColumn: order_item_id
+
+	column order_id
+		dataType: int64
+		isHidden
+		summarizeBy: none
+		sourceColumn: order_id
+
+	column order_number
+		dataType: string
+		summarizeBy: none
+		sourceColumn: order_number
+
+	column order_date_key
+		dataType: int64
+		isHidden
+		summarizeBy: none
+		sourceColumn: order_date_key
+
+	column customer_key
+		dataType: string
+		isHidden
+		summarizeBy: none
+		sourceColumn: customer_key
+
+	column product_key
+		dataType: string
+		isHidden
+		summarizeBy: none
+		sourceColumn: product_key
+
+	column geography_key
+		dataType: string
+		isHidden
+		summarizeBy: none
+		sourceColumn: geography_key
+
+	column order_status
+		dataType: string
+		summarizeBy: none
+		sourceColumn: order_status
+
+	column is_recognized_sale
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: is_recognized_sale
+
+	column quantity
+		dataType: int64
+		formatString: #,0
+		isHidden
+		summarizeBy: none
+		sourceColumn: quantity
+
+	column unit_price
+		dataType: decimal
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		isHidden
+		summarizeBy: none
+		sourceColumn: unit_price
+
+	column gross_amount
+		dataType: decimal
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		isHidden
+		summarizeBy: none
+		sourceColumn: gross_amount
+
+	column item_discount_amount
+		dataType: decimal
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		isHidden
+		summarizeBy: none
+		sourceColumn: item_discount_amount
+
+	column allocated_order_discount_amount
+		dataType: decimal
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		isHidden
+		summarizeBy: none
+		sourceColumn: allocated_order_discount_amount
+
+	column discount_amount
+		dataType: decimal
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		isHidden
+		summarizeBy: none
+		sourceColumn: discount_amount
+
+	column net_sales_amount
+		dataType: decimal
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		isHidden
+		summarizeBy: none
+		sourceColumn: net_sales_amount
+
+	column tax_amount
+		dataType: decimal
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		isHidden
+		summarizeBy: none
+		sourceColumn: tax_amount
+
+	column unit_cost
+		dataType: decimal
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		isHidden
+		summarizeBy: none
+		sourceColumn: unit_cost
+
+	column cost_amount
+		dataType: decimal
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		isHidden
+		summarizeBy: none
+		sourceColumn: cost_amount
+
+	column order_ts_local
+		dataType: dateTime
+		formatString: yyyy-mm-dd hh:nn
+		isHidden
+		summarizeBy: none
+		sourceColumn: order_ts_local
+
+	column _loaded_at
+		dataType: dateTime
+		isHidden
+		summarizeBy: none
+		sourceColumn: _loaded_at
+
+	partition fct_sales = m
+		mode: import
+		source =
+				let
+				    Source = Snowflake.Databases(SnowflakeServer, SnowflakeWarehouse, [Role = SnowflakeRole, Implementation = "2.0"]),
+				    Database = Source{[Name = SnowflakeDatabase, Kind = "Database"]}[Data],
+				    Marts = Database{[Name = "MARTS", Kind = "Schema"]}[Data],
+				    Data = Marts{[Name = "FCT_SALES", Kind = "Table"]}[Data],
+				    // Snowflake returns uppercase names; the model uses the dbt (lowercase) names
+				    Renamed = Table.TransformColumnNames(Data, Text.Lower)
+				in
+				    Renamed

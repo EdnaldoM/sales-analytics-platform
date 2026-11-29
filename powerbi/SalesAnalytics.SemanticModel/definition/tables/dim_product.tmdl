@@ -1,0 +1,64 @@
+/// Products (current attributes); "Unknown product" for SKUs not in the ERP.
+table dim_product
+
+	column product_key
+		dataType: string
+		isHidden
+		summarizeBy: none
+		sourceColumn: product_key
+
+	column product_id
+		dataType: int64
+		isHidden
+		summarizeBy: none
+		sourceColumn: product_id
+
+	column sku
+		dataType: string
+		summarizeBy: none
+		sourceColumn: sku
+
+	column product_name
+		dataType: string
+		summarizeBy: none
+		sourceColumn: product_name
+
+	column brand
+		dataType: string
+		summarizeBy: none
+		sourceColumn: brand
+
+	column category_name
+		dataType: string
+		summarizeBy: none
+		sourceColumn: category_name
+
+	column parent_category_name
+		dataType: string
+		summarizeBy: none
+		sourceColumn: parent_category_name
+
+	column list_price
+		dataType: decimal
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		isHidden
+		summarizeBy: none
+		sourceColumn: list_price
+
+	column is_active
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: is_active
+
+	partition dim_product = m
+		mode: import
+		source =
+				let
+				    Source = Snowflake.Databases(SnowflakeServer, SnowflakeWarehouse, [Role = SnowflakeRole, Implementation = "2.0"]),
+				    Database = Source{[Name = SnowflakeDatabase, Kind = "Database"]}[Data],
+				    Marts = Database{[Name = "MARTS", Kind = "Schema"]}[Data],
+				    Data = Marts{[Name = "DIM_PRODUCT", Kind = "Table"]}[Data],
+				    // Snowflake returns uppercase names; the model uses the dbt (lowercase) names
+				    Renamed = Table.TransformColumnNames(Data, Text.Lower)
+				in
+				    Renamed

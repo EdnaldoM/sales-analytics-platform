@@ -1,0 +1,115 @@
+/// Returns fact: one row per return item of a refunded return. Keys of the original sale.
+table fct_returns
+
+	/// Refunded amount net of tax, by REFUND date (official view).
+	measure Returns = SUM ( fct_returns[refund_amount] )
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		displayFolder: Revenue
+
+	/// Cohort view: refunds attributed to the month of the original order (BQ-11). Uses the inactive relationship.
+	measure 'Returns by Order Date' = CALCULATE ( [Returns], USERELATIONSHIP ( fct_returns[order_date_key], dim_date[date_key] ) )
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		displayFolder: Returns
+
+	/// Refunds of the orders placed in the period / Net Sales of the period (cohort view).
+	measure 'Return Rate' = DIVIDE ( [Returns by Order Date], [Net Sales] )
+		formatString: 0.0%
+		displayFolder: Returns
+
+	/// Cost of refunded items (back to inventory), by refund date.
+	measure 'COGS Returned' = SUM ( fct_returns[returned_cost_amount] )
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		displayFolder: Margin
+
+	column return_item_id
+		dataType: int64
+		isHidden
+		summarizeBy: none
+		sourceColumn: return_item_id
+
+	column return_id
+		dataType: int64
+		isHidden
+		summarizeBy: none
+		sourceColumn: return_id
+
+	column order_item_id
+		dataType: int64
+		isHidden
+		summarizeBy: none
+		sourceColumn: order_item_id
+
+	column refund_date_key
+		dataType: int64
+		isHidden
+		summarizeBy: none
+		sourceColumn: refund_date_key
+
+	column order_date_key
+		dataType: int64
+		isHidden
+		summarizeBy: none
+		sourceColumn: order_date_key
+
+	column customer_key
+		dataType: string
+		isHidden
+		summarizeBy: none
+		sourceColumn: customer_key
+
+	column product_key
+		dataType: string
+		isHidden
+		summarizeBy: none
+		sourceColumn: product_key
+
+	column geography_key
+		dataType: string
+		isHidden
+		summarizeBy: none
+		sourceColumn: geography_key
+
+	column reason_code
+		dataType: string
+		summarizeBy: none
+		sourceColumn: reason_code
+
+	column quantity_returned
+		dataType: int64
+		formatString: #,0
+		isHidden
+		summarizeBy: none
+		sourceColumn: quantity_returned
+
+	column refund_amount
+		dataType: decimal
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		isHidden
+		summarizeBy: none
+		sourceColumn: refund_amount
+
+	column returned_cost_amount
+		dataType: decimal
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		isHidden
+		summarizeBy: none
+		sourceColumn: returned_cost_amount
+
+	column _loaded_at
+		dataType: dateTime
+		isHidden
+		summarizeBy: none
+		sourceColumn: _loaded_at
+
+	partition fct_returns = m
+		mode: import
+		source =
+				let
+				    Source = Snowflake.Databases(SnowflakeServer, SnowflakeWarehouse, [Role = SnowflakeRole, Implementation = "2.0"]),
+				    Database = Source{[Name = SnowflakeDatabase, Kind = "Database"]}[Data],
+				    Marts = Database{[Name = "MARTS", Kind = "Schema"]}[Data],
+				    Data = Marts{[Name = "FCT_RETURNS", Kind = "Table"]}[Data],
+				    // Snowflake returns uppercase names; the model uses the dbt (lowercase) names
+				    Renamed = Table.TransformColumnNames(Data, Text.Lower)
+				in
+				    Renamed
