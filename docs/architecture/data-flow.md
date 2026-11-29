@@ -105,7 +105,7 @@ flowchart LR
 
 | Step | Purpose | Failure behavior |
 |---|---|---|
-| `check_new_source_data` | Compares `MAX(updated_at)` in the PostgreSQL sources with the same value in `RAW`. Skips the run when nothing changed (saves warehouse credits). | Skip, not failure |
+| `check_new_source_data` | Compares `MAX(updated_at)` in the PostgreSQL sources with the same value in `RAW`, and the latest RAW load with the Gold watermark. Skips the run when nothing changed (saves warehouse credits). | Skip, not failure |
 | Airbyte sync + sensor | Incremental replication; the sensor waits for the asynchronous Airbyte job | Retries; then failure |
 | `dbt source freshness` | Confirms `RAW` was updated recently | Failure stops the pipeline |
 | `dbt build` | Runs seeds, snapshots, models and tests in dependency order. A failing test stops the models that depend on it. | Failure |

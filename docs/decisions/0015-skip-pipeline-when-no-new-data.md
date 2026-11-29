@@ -20,6 +20,8 @@ If no source table is newer than its copy in `RAW`, all downstream tasks are **s
 
 The comparison reads the state of the data itself, so it stores nothing in Airflow and is **idempotent**. It stays correct even after manual Airbyte syncs.
 
+> **Update (2026-11-28):** implemented in Stage 6 with a second condition: the run also proceeds when RAW is newer than Gold, so a run that synced but failed in dbt is retried ([ADR-0019](0019-airflow-local-deployment.md)).
+
 ## Alternatives considered
 
 | Alternative | Why not chosen |

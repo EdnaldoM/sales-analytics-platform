@@ -1,6 +1,6 @@
 # Getting Started
 
-> **Status:** Stages 2–5 implemented (local source systems, Snowflake setup, Airbyte ingestion, dbt, governance). Later sections are completed and validated in the stage that implements them · **Last updated:** 2026-11-27
+> **Status:** Stages 2–6 implemented (local source systems, Snowflake setup, Airbyte ingestion, dbt, governance, Airflow). Later sections are completed and validated in the stage that implements them · **Last updated:** 2026-11-27
 
 ## Quick start (new machine)
 
@@ -268,11 +268,29 @@ make governance-test  # access-control tests T-G1..T-G7 against production
 make dbt ARGS="..."   # any other dbt command
 ```
 
-### 7.4. Planned commands
+### 7.4. Airflow *(Stage 6)*
+
+Airflow runs from a project image ([airflow/Dockerfile](../airflow/Dockerfile)) with Docker Compose. Before the first start: the Airflow variables in `.env` (secrets and `AIRBYTE_CONNECTION_IDS` from `make airbyte-connection-ids`) and the `DBT_PROD_SVC` key in `~/.snowflake/keys/`.
+
+```bash
+make airflow-build    # build the image (Airflow + providers + dbt venv + DAGs + dbt project), ~5 min the first time
+make airflow-test     # every DAG imports without errors
+make airflow-up       # starts PostgreSQL, Airbyte and Airflow; web UI http://localhost:8080 (admin / AIRFLOW_ADMIN_PASSWORD)
+make airflow-logs     # follow the scheduler, where tasks run
+make airflow-down     # stop Airflow (then airbyte-down and down to stop everything)
+```
+
+| DAG | Schedule | What it does |
+|---|---|---|
+| `sales_pipeline` | Daily 06:00 New York | New data? → 3 Airbyte syncs → `dbt source freshness` → `dbt build --target prod`. Without new data the run ends as success with every task skipped |
+| `simulate_source_activity` | Manual | One run of `make simulate`, from the UI |
+
+DAGs are paused when first deployed: unpause them in the UI. The schedule runs only while the machine is on; after downtime the latest interval runs once.
+
+### 7.5. Planned commands
 
 | Step | Command | Stage |
 |---|---|---|
-| Start Airflow | `make airflow-up` | 6 |
 | Deploy a released Airflow image | `make deploy VERSION=vX.Y.Z` | 7 |
 | List all commands | `make help` | 2 |
 
@@ -310,4 +328,5 @@ Known issues and fixes are added here as they are found during implementation.
 | Airbyte source check fails: host `sources-postgres` not found | PostgreSQL was recreated after Airbyte started and is not on the `kind` network | `make up` (reconnects it) |
 | A dbt command looks for another project's state or manifest | `DBT_DEFER`, `DBT_DEFER_STATE` or similar exported by the shell (`~/.bashrc`) for another project | `make dbt*` already ignores them; for other tools, keep per-project variables in that project (e.g. direnv) |
 | `make dbt-debug`: `JWT token is invalid` | `DBT_SNOWFLAKE_USER` is the user NAME, but key-pair sign-in matches the **LOGIN_NAME** | Use the `LOGIN_NAME` shown by `DESC USER <name>` (for trial accounts often the sign-up email) |
+| `make airflow-up`: `required variable ... is missing a value` | An Airflow variable is empty in `.env` | Fill it (section 7.4); `AIRBYTE_CONNECTION_IDS` comes from `make airbyte-connection-ids` |
 | PostgreSQL 18 ignores a volume mounted at `/var/lib/postgresql/data` | PostgreSQL 18+ images keep data in `/var/lib/postgresql/<major>/docker` | The Compose file mounts the volume at `/var/lib/postgresql` (already done) |
