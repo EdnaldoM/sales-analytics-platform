@@ -1,0 +1,16 @@
+/// Snowflake account URL. Set your own value in Desktop (Transform data → Edit parameters); do not commit it.
+expression SnowflakeServer = "<account_identifier>.snowflakecomputing.com" meta [IsParameterQuery = true, Type = "Text", IsParameterQueryRequired = true]
+	annotation PBI_ResultType = Text
+
+/// Warehouse for analysts (suspends after 60 s).
+expression SnowflakeWarehouse = "REPORTING_WH" meta [IsParameterQuery = true, Type = "Text", IsParameterQueryRequired = true]
+	annotation PBI_ResultType = Text
+
+/// Read-only on ANALYTICS.MARTS, PII masked.
+expression SnowflakeRole = "ANALYST" meta [IsParameterQuery = true, Type = "Text", IsParameterQueryRequired = true]
+	annotation PBI_ResultType = Text
+
+/// Production database (Gold in schema MARTS).
+expression SnowflakeDatabase = "ANALYTICS" meta [IsParameterQuery = true, Type = "Text", IsParameterQueryRequired = true]
+	annotation PBI_ResultType = Text
+

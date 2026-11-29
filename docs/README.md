@@ -2,6 +2,8 @@
 
 Start with the [project README](../README.md) for the overview, then follow the reading order below.
 
+**dbt documentation site** (models, columns, tests and lineage, rebuilt on every merge to `main`): https://ednaldom.github.io/sales-analytics-platform/
+
 ## Suggested reading order
 
 | # | Document | Answers |

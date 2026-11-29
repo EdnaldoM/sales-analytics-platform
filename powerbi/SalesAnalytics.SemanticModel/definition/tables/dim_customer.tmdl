@@ -1,0 +1,98 @@
+/// Customer versions (SCD2 on segment). Email and phone arrive MASKED for the ANALYST role.
+table dim_customer
+	lineageTag: 02270b7e-839c-4747-91a8-0b33c13bfe36
+
+	column customer_key
+		dataType: string
+		isHidden
+		lineageTag: 0a37f86b-c717-4443-85bb-bd10391179f4
+		summarizeBy: none
+		sourceColumn: customer_key
+
+	column customer_id
+		dataType: int64
+		isHidden
+		lineageTag: 7c62788c-2988-46e2-97cd-90e441a9ec97
+		summarizeBy: none
+		sourceColumn: customer_id
+
+	column crm_customer_id
+		dataType: string
+		isHidden
+		lineageTag: 6d013dad-1a09-44ab-ad63-94b49a043993
+		summarizeBy: none
+		sourceColumn: crm_customer_id
+
+	column first_name
+		dataType: string
+		lineageTag: eedea52e-d698-4c1b-a574-a766391186aa
+		summarizeBy: none
+		sourceColumn: first_name
+
+	column last_name
+		dataType: string
+		lineageTag: 04a1be02-41ad-40ca-a60e-c1d1c47e9b21
+		summarizeBy: none
+		sourceColumn: last_name
+
+	column email
+		dataType: string
+		lineageTag: ee2f8a5c-1f01-4cfa-abde-c2f047204ead
+		summarizeBy: none
+		sourceColumn: email
+
+	column phone
+		dataType: string
+		lineageTag: f8fc2e2c-bdf4-4160-851e-048a9b11f20d
+		summarizeBy: none
+		sourceColumn: phone
+
+	column customer_segment
+		dataType: string
+		lineageTag: f983dada-de9b-480f-8d17-cc47e0c5a8bf
+		summarizeBy: none
+		sourceColumn: customer_segment
+
+	column crm_match_method
+		dataType: string
+		lineageTag: a52dd4ab-31d2-461c-b7a7-51afcaaf6739
+		summarizeBy: none
+		sourceColumn: crm_match_method
+
+	column valid_from
+		dataType: dateTime
+		isHidden
+		lineageTag: 3911d4a0-9761-47c2-b8d7-5241fb80b92a
+		summarizeBy: none
+		sourceColumn: valid_from
+
+	column valid_to
+		dataType: dateTime
+		isHidden
+		lineageTag: d8188854-bf6c-4a89-97d8-cab0ff776ae1
+		summarizeBy: none
+		sourceColumn: valid_to
+
+	column is_current
+		dataType: boolean
+		isHidden
+		lineageTag: 78aed6c0-c970-4cbc-be7b-1ef42f043eb5
+		summarizeBy: none
+		sourceColumn: is_current
+
+	partition dim_customer = m
+		mode: import
+		source =
+				let
+				    Source = Snowflake.Databases(SnowflakeServer, SnowflakeWarehouse, [Role = SnowflakeRole, Implementation = "2.0"]),
+				    Database = Source{[Name = SnowflakeDatabase, Kind = "Database"]}[Data],
+				    Marts = Database{[Name = "MARTS", Kind = "Schema"]}[Data],
+				    Data = Marts{[Name = "DIM_CUSTOMER", Kind = "Table"]}[Data],
+				    // Snowflake returns uppercase names; the model uses the dbt (lowercase) names
+				    Renamed = Table.TransformColumnNames(Data, Text.Lower),
+				    // Snowflake numbers arrive as decimal floating point: ids and keys as whole numbers,
+				    // money as fixed decimal (Currency, 4 decimals: exact sums)
+				    Typed = Table.TransformColumnTypes(Renamed, {{"customer_id", Int64.Type}})
+				in
+				    Typed
+

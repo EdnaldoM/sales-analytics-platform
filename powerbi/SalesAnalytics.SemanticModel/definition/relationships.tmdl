@@ -1,0 +1,37 @@
+relationship sales_order_date
+	fromColumn: fct_sales.order_date_key
+	toColumn: dim_date.date_key
+
+relationship sales_customer
+	fromColumn: fct_sales.customer_key
+	toColumn: dim_customer.customer_key
+
+relationship sales_product
+	fromColumn: fct_sales.product_key
+	toColumn: dim_product.product_key
+
+relationship sales_geography
+	fromColumn: fct_sales.geography_key
+	toColumn: dim_geography.geography_key
+
+relationship returns_refund_date
+	fromColumn: fct_returns.refund_date_key
+	toColumn: dim_date.date_key
+
+relationship returns_order_date
+	isActive: false
+	fromColumn: fct_returns.order_date_key
+	toColumn: dim_date.date_key
+
+relationship returns_customer
+	fromColumn: fct_returns.customer_key
+	toColumn: dim_customer.customer_key
+
+relationship returns_product
+	fromColumn: fct_returns.product_key
+	toColumn: dim_product.product_key
+
+relationship returns_geography
+	fromColumn: fct_returns.geography_key
+	toColumn: dim_geography.geography_key
+

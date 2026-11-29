@@ -1,0 +1,25 @@
+model Model
+	culture: en-US
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	discourageImplicitMeasures
+	sourceQueryCulture: en-US
+	valueFilterBehavior: independent
+	dataAccessOptions
+		legacyRedirects
+		returnErrorValuesAsNull
+
+annotation __PBI_TimeIntelligenceEnabled = 1
+
+annotation PBI_ProTooling = ["DevMode"]
+
+annotation PBI_QueryOrder = ["dim_customer","dim_product","dim_date","dim_geography","fct_returns","fct_sales","SnowflakeServer","SnowflakeWarehouse","SnowflakeRole","SnowflakeDatabase"]
+
+ref table dim_customer
+ref table dim_product
+ref table dim_date
+ref table dim_geography
+ref table fct_returns
+ref table fct_sales
+
+ref cultureInfo en-US
+

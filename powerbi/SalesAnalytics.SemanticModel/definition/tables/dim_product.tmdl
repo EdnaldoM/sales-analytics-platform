@@ -1,0 +1,78 @@
+/// Products (current attributes); "Unknown product" for SKUs not in the ERP.
+table dim_product
+	lineageTag: 0dd83651-a196-4ba7-aa88-9cf1cec01af7
+
+	column product_key
+		dataType: string
+		isHidden
+		lineageTag: be6f8c97-e703-47c1-91c4-cf0697c5e42d
+		summarizeBy: none
+		sourceColumn: product_key
+
+	column product_id
+		dataType: int64
+		isHidden
+		lineageTag: 4edb80e7-b9d1-4ec3-91c5-8a5a3d269d45
+		summarizeBy: none
+		sourceColumn: product_id
+
+	column sku
+		dataType: string
+		lineageTag: 0efdfbdd-5b73-4165-bc22-308b58f64652
+		summarizeBy: none
+		sourceColumn: sku
+
+	column product_name
+		dataType: string
+		lineageTag: 49b1a6be-d26a-460f-81ad-fb31c6801674
+		summarizeBy: none
+		sourceColumn: product_name
+
+	column brand
+		dataType: string
+		lineageTag: 5d9acc18-6a9f-4ee1-9a37-eb5d57c5ab07
+		summarizeBy: none
+		sourceColumn: brand
+
+	column category_name
+		dataType: string
+		lineageTag: a7303110-7008-42c5-8067-264900871e6d
+		summarizeBy: none
+		sourceColumn: category_name
+
+	column parent_category_name
+		dataType: string
+		lineageTag: 9ede878e-ef4a-4b69-8d38-64eab6e36e2c
+		summarizeBy: none
+		sourceColumn: parent_category_name
+
+	column list_price
+		dataType: decimal
+		isHidden
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		lineageTag: 700eed1f-e391-4ce4-9523-d4ed24c99150
+		summarizeBy: none
+		sourceColumn: list_price
+
+	column is_active
+		dataType: boolean
+		lineageTag: 266b0027-d9a6-42b3-aa04-3a4f3950288e
+		summarizeBy: none
+		sourceColumn: is_active
+
+	partition dim_product = m
+		mode: import
+		source =
+				let
+				    Source = Snowflake.Databases(SnowflakeServer, SnowflakeWarehouse, [Role = SnowflakeRole, Implementation = "2.0"]),
+				    Database = Source{[Name = SnowflakeDatabase, Kind = "Database"]}[Data],
+				    Marts = Database{[Name = "MARTS", Kind = "Schema"]}[Data],
+				    Data = Marts{[Name = "DIM_PRODUCT", Kind = "Table"]}[Data],
+				    // Snowflake returns uppercase names; the model uses the dbt (lowercase) names
+				    Renamed = Table.TransformColumnNames(Data, Text.Lower),
+				    // Snowflake numbers arrive as decimal floating point: ids and keys as whole numbers,
+				    // money as fixed decimal (Currency, 4 decimals: exact sums)
+				    Typed = Table.TransformColumnTypes(Renamed, {{"product_id", Int64.Type}, {"list_price", Currency.Type}})
+				in
+				    Typed
+

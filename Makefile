@@ -43,7 +43,7 @@ AIRFLOW_IMAGE ?= sales-analytics-airflow:dev
 # Released images (release workflow, on version tags); GHCR names are lowercase
 GHCR_IMAGE ?= ghcr.io/ednaldom/sales-analytics-airflow
 AIRFLOW_COMPOSE := AIRFLOW_UID=$$(id -u) AIRFLOW_IMAGE=$(AIRFLOW_IMAGE) \
-	docker compose --env-file $(ENV_FILE) -f airflow/compose.yaml
+	docker compose --progress plain --env-file $(ENV_FILE) -f airflow/compose.yaml
 UV_EXPORT := uv export --no-default-groups --no-hashes --no-header --no-annotate --format requirements-txt
 
 # Targets that are command names, not files
@@ -51,7 +51,7 @@ UV_EXPORT := uv export --no-default-groups --no-hashes --no-header --no-annotate
 	airbyte-up airbyte-down airbyte-credentials airbyte-upgrade airbyte-network airbyte-no-autostart \
 	airbyte-plan airbyte-apply \
 	dbt dbt-deps dbt-debug dbt-build dbt-build-prod dbt-freshness dbt-docs governance-test \
-	airflow-requirements airflow-build airflow-up airflow-down airflow-logs airflow-test airbyte-connection-ids lint-sql deploy
+	airflow-requirements airflow-build airflow-up airflow-down airflow-logs airflow-test airbyte-connection-ids lint-sql deploy stop-all
 
 help: ## Show this list of commands
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) \
@@ -209,6 +209,12 @@ airflow-up: check-env airbyte-up ## Start Airflow at http://localhost:8080 (user
 
 airflow-down: check-env ## Stop Airflow (the metadata database volume is kept)
 	$(AIRFLOW_COMPOSE) down
+
+stop-all: check-env ## Stop EVERYTHING cleanly (Airflow, Airbyte, PostgreSQL). Run before shutting down WSL or the PC
+	-$(AIRFLOW_COMPOSE) down
+	-@docker container inspect $(AIRBYTE_NODE) >/dev/null 2>&1 && $(MAKE) --no-print-directory airbyte-down
+	$(COMPOSE) down
+	@echo "All stopped. Safe to run 'wsl --shutdown' or turn off the PC."
 
 airflow-logs: check-env ## Follow the scheduler logs, where tasks run (Ctrl+C to exit)
 	$(AIRFLOW_COMPOSE) logs -f airflow-scheduler

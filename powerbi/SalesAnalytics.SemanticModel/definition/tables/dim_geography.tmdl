@@ -1,0 +1,50 @@
+/// US states with census division and region; "Unknown" for invalid shipping states.
+table dim_geography
+	lineageTag: c64bbd95-25d3-495d-8f21-1f2e60a99d73
+
+	column geography_key
+		dataType: string
+		isHidden
+		lineageTag: 2031a42a-a422-470c-b022-775ddb446df4
+		summarizeBy: none
+		sourceColumn: geography_key
+
+	column state_code
+		dataType: string
+		lineageTag: bbf63d9b-d8a9-474a-acfa-2c347d0b498c
+		dataCategory: StateOrProvince
+		summarizeBy: none
+		sourceColumn: state_code
+
+	column state_name
+		dataType: string
+		lineageTag: 1a2493e2-9b23-4b69-9a35-c7d2fd4c5998
+		dataCategory: StateOrProvince
+		summarizeBy: none
+		sourceColumn: state_name
+
+	column census_division
+		dataType: string
+		lineageTag: 9a2947fc-4baf-4c83-9306-cc5fdc7dbc30
+		summarizeBy: none
+		sourceColumn: census_division
+
+	column census_region
+		dataType: string
+		lineageTag: dfda1550-f3a5-45be-a61b-42b4a1101341
+		summarizeBy: none
+		sourceColumn: census_region
+
+	partition dim_geography = m
+		mode: import
+		source =
+				let
+				    Source = Snowflake.Databases(SnowflakeServer, SnowflakeWarehouse, [Role = SnowflakeRole, Implementation = "2.0"]),
+				    Database = Source{[Name = SnowflakeDatabase, Kind = "Database"]}[Data],
+				    Marts = Database{[Name = "MARTS", Kind = "Schema"]}[Data],
+				    Data = Marts{[Name = "DIM_GEOGRAPHY", Kind = "Table"]}[Data],
+				    // Snowflake returns uppercase names; the model uses the dbt (lowercase) names
+				    Renamed = Table.TransformColumnNames(Data, Text.Lower)
+				in
+				    Renamed
+

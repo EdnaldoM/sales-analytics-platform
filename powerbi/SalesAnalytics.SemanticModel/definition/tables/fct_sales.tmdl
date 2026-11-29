@@ -1,0 +1,271 @@
+/// Sales fact: one row per order item, all order statuses. Revenue measures use only recognized sales.
+table fct_sales
+	lineageTag: e44f90e6-8deb-4b0d-8616-1ade19dac61c
+
+	/// Quantity × unit price of recognized sales (paid, shipped, delivered), before discounts. By order date.
+	measure 'Gross Revenue' = CALCULATE ( SUM ( fct_sales[gross_amount] ), KEEPFILTERS ( fct_sales[is_recognized_sale] = TRUE () ) )
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		displayFolder: Revenue
+		lineageTag: 7072419c-6c5e-4913-ac28-507827a24bed
+
+	/// Item discounts + allocated order coupons of recognized sales. By order date.
+	measure Discounts = CALCULATE ( SUM ( fct_sales[discount_amount] ), KEEPFILTERS ( fct_sales[is_recognized_sale] = TRUE () ) )
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		displayFolder: Revenue
+		lineageTag: b834e7d8-8e36-472a-9a14-5031218d9b27
+
+	/// Gross Revenue − Discounts: value effectively sold, before returns. Base for AOV.
+	measure 'Net Sales' = [Gross Revenue] - [Discounts]
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		displayFolder: Revenue
+		lineageTag: 86a821c1-91dd-4484-aac4-be83cdceec56
+
+	/// Primary metric: Gross Revenue − Discounts − Returns. Sales by order date, returns by refund date (metrics-definition.md, section 4).
+	measure 'Net Revenue' = [Gross Revenue] - [Discounts] - [Returns]
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		displayFolder: Revenue
+		lineageTag: d62a86b5-93c9-4cfb-83e8-b00a5176eafb
+
+	/// Distinct recognized orders.
+	measure Orders = CALCULATE ( DISTINCTCOUNT ( fct_sales[order_id] ), KEEPFILTERS ( fct_sales[is_recognized_sale] = TRUE () ) )
+		formatString: #,0
+		displayFolder: Orders
+		lineageTag: 34669e28-b6be-4c57-9799-339833289418
+
+	/// Average Order Value: Net Sales per recognized order (before returns).
+	measure AOV = DIVIDE ( [Net Sales], [Orders] )
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		displayFolder: Orders
+		lineageTag: 59b62b69-377e-4129-a853-93783652e01d
+
+	/// Net Revenue of the previous month.
+	measure 'Net Revenue PM' = CALCULATE ( [Net Revenue], DATEADD ( dim_date[date], -1, MONTH ) )
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		displayFolder: Growth
+		lineageTag: 3fa5ddb7-460f-4965-a40b-2ff3ece4520e
+
+	/// Month-over-month change in Net Revenue; blank for months without sales. Compare complete months only.
+	measure 'Revenue Growth MoM %' = IF ( NOT ISBLANK ( [Net Revenue] ), DIVIDE ( [Net Revenue] - [Net Revenue PM], [Net Revenue PM] ) )
+		formatString: 0.0%
+		displayFolder: Growth
+		lineageTag: 0904ba32-e2af-4a08-a9d1-e16886e58564
+
+	/// Net Revenue of the same period last year.
+	measure 'Net Revenue PY' = CALCULATE ( [Net Revenue], SAMEPERIODLASTYEAR ( dim_date[date] ) )
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		displayFolder: Growth
+		lineageTag: a198c0cb-9592-458b-9df2-a891fc4297d9
+
+	/// Year-over-year change in Net Revenue; blank for months without sales.
+	measure 'Revenue Growth YoY %' = IF ( NOT ISBLANK ( [Net Revenue] ), DIVIDE ( [Net Revenue] - [Net Revenue PY], [Net Revenue PY] ) )
+		formatString: 0.0%
+		displayFolder: Growth
+		lineageTag: 92bb498c-d998-43e3-8128-6b11277e5896
+
+	/// Cost of recognized items sold, frozen at the order date.
+	measure 'COGS Sold' = CALCULATE ( SUM ( fct_sales[cost_amount] ), KEEPFILTERS ( fct_sales[is_recognized_sale] = TRUE () ) )
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		displayFolder: Margin
+		lineageTag: 68510b20-e981-49a7-897b-2bb9d666d14e
+
+	/// Net cost of goods sold: cost sold − cost of refunded returns.
+	measure COGS = [COGS Sold] - [COGS Returned]
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		displayFolder: Margin
+		lineageTag: 30e191af-8368-4d67-a1eb-47b88bdc84a4
+
+	/// Net Revenue − COGS.
+	measure 'Gross Margin' = [Net Revenue] - [COGS]
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		displayFolder: Margin
+		lineageTag: 9ca04076-2eb6-4247-ac66-fbf4d80808be
+
+	/// Gross Margin / Net Revenue. Blank when there is no cost (unknown products, Q6): 100% would be misleading.
+	measure 'Gross Margin %' = IF ( NOT ISBLANK ( [COGS Sold] ), DIVIDE ( [Gross Margin], [Net Revenue] ) )
+		formatString: 0.0%
+		displayFolder: Margin
+		lineageTag: 3164398c-5a41-46b3-84e4-2327dae79fa0
+
+	/// Discounts / Gross Revenue.
+	measure 'Discount Rate' = DIVIDE ( [Discounts], [Gross Revenue] )
+		formatString: 0.0%
+		displayFolder: Revenue
+		lineageTag: fcbbc2a1-1f2a-454d-8fc2-bceed9d15e42
+
+	/// Net value of cancelled orders. Never part of Gross Revenue.
+	measure 'Cancelled Order Value' = CALCULATE ( SUM ( fct_sales[net_sales_amount] ), KEEPFILTERS ( fct_sales[order_status] = "cancelled" ) )
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		displayFolder: Orders
+		lineageTag: 0e42ee34-3ca4-46cd-b419-a03c7f3bccca
+
+	column order_item_id
+		dataType: int64
+		isHidden
+		lineageTag: 7a618016-8ad4-468f-a6d2-a885b98e5cb8
+		summarizeBy: none
+		sourceColumn: order_item_id
+
+	column order_id
+		dataType: int64
+		isHidden
+		lineageTag: 2b5502fc-a05e-4e18-8483-9c3fce43a3be
+		summarizeBy: none
+		sourceColumn: order_id
+
+	column order_number
+		dataType: string
+		lineageTag: 9ed21dbc-0d02-4321-80e2-940594522e2e
+		summarizeBy: none
+		sourceColumn: order_number
+
+	column order_date_key
+		dataType: int64
+		isHidden
+		lineageTag: 1ab57e62-f7a2-42a9-9244-b32b9f982e41
+		summarizeBy: none
+		sourceColumn: order_date_key
+
+	column customer_key
+		dataType: string
+		isHidden
+		lineageTag: 954ae35b-30ab-4fde-a4a3-009237615a13
+		summarizeBy: none
+		sourceColumn: customer_key
+
+	column product_key
+		dataType: string
+		isHidden
+		lineageTag: d5d34e0a-26d6-4494-b904-e0cb5cc3fc8f
+		summarizeBy: none
+		sourceColumn: product_key
+
+	column geography_key
+		dataType: string
+		isHidden
+		lineageTag: 9a0c0699-257b-4203-84a5-45ee05ea7a9b
+		summarizeBy: none
+		sourceColumn: geography_key
+
+	column order_status
+		dataType: string
+		lineageTag: 6fd9c688-c7c0-49e4-99f7-8a313e5cfcd5
+		summarizeBy: none
+		sourceColumn: order_status
+
+	column is_recognized_sale
+		dataType: boolean
+		lineageTag: ef4bbb73-5512-4674-906e-0ae6523f67c9
+		summarizeBy: none
+		sourceColumn: is_recognized_sale
+
+	column quantity
+		dataType: int64
+		isHidden
+		formatString: #,0
+		lineageTag: ab368fbd-8c31-44b8-a3a3-2c74a3f371b8
+		summarizeBy: none
+		sourceColumn: quantity
+
+	column unit_price
+		dataType: decimal
+		isHidden
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		lineageTag: 5438bc27-a1fe-439b-8b5f-41cf45f002e1
+		summarizeBy: none
+		sourceColumn: unit_price
+
+	column gross_amount
+		dataType: decimal
+		isHidden
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		lineageTag: f13ffca6-1501-45c3-84d8-c1d302f2ff19
+		summarizeBy: none
+		sourceColumn: gross_amount
+
+	column item_discount_amount
+		dataType: decimal
+		isHidden
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		lineageTag: fbf852ce-893c-4ef1-944a-05473765e281
+		summarizeBy: none
+		sourceColumn: item_discount_amount
+
+	column allocated_order_discount_amount
+		dataType: decimal
+		isHidden
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		lineageTag: 44871e32-7595-485d-8877-2a6e493340d7
+		summarizeBy: none
+		sourceColumn: allocated_order_discount_amount
+
+	column discount_amount
+		dataType: decimal
+		isHidden
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		lineageTag: d5bd648a-2cf9-4c53-9fc3-6dbceb8551a7
+		summarizeBy: none
+		sourceColumn: discount_amount
+
+	column net_sales_amount
+		dataType: decimal
+		isHidden
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		lineageTag: 87a8d8ba-fc37-43ba-9ca5-792b57e4d077
+		summarizeBy: none
+		sourceColumn: net_sales_amount
+
+	column tax_amount
+		dataType: decimal
+		isHidden
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		lineageTag: 7908a5e4-2e8d-49ca-8e75-7346d53fcaa7
+		summarizeBy: none
+		sourceColumn: tax_amount
+
+	column unit_cost
+		dataType: decimal
+		isHidden
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		lineageTag: d59ebef9-369a-422b-9c6f-c93b1977f4f5
+		summarizeBy: none
+		sourceColumn: unit_cost
+
+	column cost_amount
+		dataType: decimal
+		isHidden
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		lineageTag: 3ba41849-22ba-4898-ae68-9d6ba0288697
+		summarizeBy: none
+		sourceColumn: cost_amount
+
+	column order_ts_local
+		dataType: dateTime
+		isHidden
+		formatString: yyyy-mm-dd hh:nn
+		lineageTag: 1898df2f-e76a-4d1e-8874-7ed71965d958
+		summarizeBy: none
+		sourceColumn: order_ts_local
+
+	column _loaded_at
+		dataType: dateTime
+		isHidden
+		lineageTag: d8db0e5a-7fa7-499c-8c95-e0bac8e4dc93
+		summarizeBy: none
+		sourceColumn: _loaded_at
+
+	partition fct_sales = m
+		mode: import
+		source =
+				let
+				    Source = Snowflake.Databases(SnowflakeServer, SnowflakeWarehouse, [Role = SnowflakeRole, Implementation = "2.0"]),
+				    Database = Source{[Name = SnowflakeDatabase, Kind = "Database"]}[Data],
+				    Marts = Database{[Name = "MARTS", Kind = "Schema"]}[Data],
+				    Data = Marts{[Name = "FCT_SALES", Kind = "Table"]}[Data],
+				    // Snowflake returns uppercase names; the model uses the dbt (lowercase) names
+				    Renamed = Table.TransformColumnNames(Data, Text.Lower),
+				    // Snowflake numbers arrive as decimal floating point: ids and keys as whole numbers,
+				    // money as fixed decimal (Currency, 4 decimals: exact sums)
+				    Typed = Table.TransformColumnTypes(Renamed, {{"order_item_id", Int64.Type}, {"order_id", Int64.Type}, {"order_date_key", Int64.Type}, {"quantity", Int64.Type}, {"unit_price", Currency.Type}, {"gross_amount", Currency.Type}, {"item_discount_amount", Currency.Type}, {"allocated_order_discount_amount", Currency.Type}, {"discount_amount", Currency.Type}, {"net_sales_amount", Currency.Type}, {"tax_amount", Currency.Type}, {"unit_cost", Currency.Type}, {"cost_amount", Currency.Type}})
+				in
+				    Typed
+

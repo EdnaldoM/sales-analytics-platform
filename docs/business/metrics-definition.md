@@ -163,7 +163,7 @@ order by 1;
 Key points:
 - The two facts are **aggregated separately and then combined**. Joining `fct_sales` to `fct_returns` row by row and then summing would **duplicate sales amounts** (fan-out) when an item has more than one return.
 - The `full outer join` keeps months that have returns but no sales.
-- In Power BI, the same logic is expressed as separate measures over each fact, related through the shared `dim_date`.
+- In Power BI, the same logic is expressed as separate measures over each fact, related through the shared `dim_date` ([powerbi/](../../powerbi/README.md), measures in `fct_sales.tmdl` and `fct_returns.tmdl`). Power BI and this SQL return the same Net Revenue to the cent.
 
 ## 5. Complementary metrics
 

@@ -1,0 +1,99 @@
+/// Calendar (2024–2028). Marked as the date table.
+table dim_date
+	lineageTag: 53d65b2e-1545-41e2-8ae1-94999f831202
+	dataCategory: Time
+
+	column date_key
+		dataType: int64
+		isHidden
+		lineageTag: 0b2ae3f1-d345-4e54-bd3c-3d3ad298e72e
+		summarizeBy: none
+		sourceColumn: date_key
+
+	column date
+		dataType: dateTime
+		isKey
+		formatString: yyyy-mm-dd
+		lineageTag: 14ff2615-cdb8-4cdb-bd39-3f181fa74ea3
+		summarizeBy: none
+		sourceColumn: date
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column year
+		dataType: int64
+		formatString: 0
+		lineageTag: f45671e7-a8c6-4854-b8df-b1891831b7aa
+		summarizeBy: none
+		sourceColumn: year
+
+	column quarter
+		dataType: int64
+		lineageTag: 03a1e7f8-5190-4448-93e5-e91e55f24d18
+		summarizeBy: none
+		sourceColumn: quarter
+
+	column month
+		dataType: int64
+		isHidden
+		lineageTag: 7a4b8e4c-8322-4b80-8277-51431927c571
+		summarizeBy: none
+		sourceColumn: month
+
+	column month_name
+		dataType: string
+		lineageTag: a70029ac-4b3c-4cb2-a164-3510266e120c
+		summarizeBy: none
+		sourceColumn: month_name
+		sortByColumn: month
+
+	column year_month
+		dataType: string
+		lineageTag: 825e0da5-1aaf-4e3b-85c8-ee8a582464d6
+		summarizeBy: none
+		sourceColumn: year_month
+
+	column iso_week
+		dataType: int64
+		lineageTag: c4536196-38c4-455f-af9c-e640e317116e
+		summarizeBy: none
+		sourceColumn: iso_week
+
+	column day_of_week
+		dataType: int64
+		isHidden
+		lineageTag: c9efebec-d9c3-4b08-8495-ce996d7258f4
+		summarizeBy: none
+		sourceColumn: day_of_week
+
+	column day_name
+		dataType: string
+		lineageTag: e7a269fc-045e-420b-82f3-252219def9ba
+		summarizeBy: none
+		sourceColumn: day_name
+		sortByColumn: day_of_week
+
+	column is_weekend
+		dataType: boolean
+		lineageTag: 789b030a-c3b8-4867-8a71-10a2c387e9c7
+		summarizeBy: none
+		sourceColumn: is_weekend
+
+	partition dim_date = m
+		mode: import
+		source =
+				let
+				    Source = Snowflake.Databases(SnowflakeServer, SnowflakeWarehouse, [Role = SnowflakeRole, Implementation = "2.0"]),
+				    Database = Source{[Name = SnowflakeDatabase, Kind = "Database"]}[Data],
+				    Marts = Database{[Name = "MARTS", Kind = "Schema"]}[Data],
+				    Data = Marts{[Name = "DIM_DATE", Kind = "Table"]}[Data],
+				    // Snowflake returns uppercase names; the model uses the dbt (lowercase) names
+				    Renamed = Table.TransformColumnNames(Data, Text.Lower),
+				    // Snowflake numbers arrive as decimal floating point: ids and keys as whole numbers,
+				    // money as fixed decimal (Currency, 4 decimals: exact sums)
+				    Typed = Table.TransformColumnTypes(Renamed, {{"date_key", Int64.Type}, {"year", Int64.Type}, {"quarter", Int64.Type}, {"month", Int64.Type}, {"iso_week", Int64.Type}, {"day_of_week", Int64.Type}})
+				in
+				    Typed
+
+	annotation PBI_ResultType = Table
+

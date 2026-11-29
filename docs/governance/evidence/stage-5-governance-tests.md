@@ -17,4 +17,4 @@
 
 **Masked formats seen by `ANALYST`:** email `*****@<domain>`, phone `***-***-<last 4 digits>`.
 
-**T-G8** (Power BI connected as `ANALYST` shows masked email) is checked in Stage 8.
+**T-G8** (Stage 8, 2026-11-29): Power BI Desktop connected as `ANALYST_DEMO` / `ANALYST` imports `dim_customer` with email `*****@<domain>` and phone `***-***-<last 4>`: ✅ masked.
