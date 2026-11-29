@@ -1,6 +1,6 @@
 # Getting Started
 
-> **Status:** Stages 2–6 implemented (local source systems, Snowflake setup, Airbyte ingestion, dbt, governance, Airflow). Later sections are completed and validated in the stage that implements them · **Last updated:** 2026-11-27
+> **Status:** Stages 2–7 implemented (local source systems, Snowflake setup, Airbyte ingestion, dbt, governance, Airflow, CI/CD). Later sections are completed and validated in the stage that implements them · **Last updated:** 2026-11-27
 
 ## Quick start (new machine)
 
@@ -287,12 +287,30 @@ make airflow-down     # stop Airflow (then airbyte-down and down to stop everyth
 
 DAGs are paused when first deployed: unpause them in the UI. The schedule runs only while the machine is on; after downtime the latest interval runs once.
 
-### 7.5. Planned commands
+### 7.5. CI/CD *(Stage 7)*
 
-| Step | Command | Stage |
-|---|---|---|
-| Deploy a released Airflow image | `make deploy VERSION=vX.Y.Z` | 7 |
-| List all commands | `make help` | 2 |
+Every pull request runs `ci.yml` on GitHub (lint, tests, image build, dbt Slim CI); `main` accepts merges only with the four checks green. Locally, the same checks:
+
+```bash
+make lint         # ruff
+make lint-sql     # SQLFluff (FIX=1 applies fixes)
+make test         # pytest
+make airflow-build && make airflow-test
+```
+
+Release and deploy ([ADR-0020](decisions/0020-ci-cd-with-github-actions.md)):
+
+```bash
+git tag -a vX.Y.Z -m "..." && git push origin vX.Y.Z   # release.yml publishes the image to GHCR
+make deploy VERSION=vX.Y.Z                             # pull it and restart Airflow with it
+make deploy VERSION=<previous tag>                     # rollback
+```
+
+One-time GitHub setup (repository owner): secrets `SNOWFLAKE_ACCOUNT` and `DBT_CI_PRIVATE_KEY` (`gh secret set`), branch protection on `main`, GitHub Pages with source "GitHub Actions". Optional repository variable `DOCS_CATALOG=true` adds the production catalog to the documentation site.
+
+### 7.6. All commands
+
+`make help` lists every command with a one-line description.
 
 ## 8. Clean-clone acceptance test
 

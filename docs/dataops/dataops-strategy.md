@@ -98,13 +98,17 @@ The Airflow image is tagged with the same version (`ghcr.io/<owner>/sales-airflo
 
 ## 6. Continuous Integration
 
-### 6.1. Workflows (planned)
+### 6.1. Workflows
 
-| Workflow | Trigger | Steps |
+Implemented in Stage 7 ([ADR-0020](../decisions/0020-ci-cd-with-github-actions.md)). The four `ci.yml` jobs are required checks on `main`.
+
+| Workflow · job | Trigger | Steps |
 |---|---|---|
-| `ci-dbt.yml` | Pull request changing `dbt/**` | SQLFluff lint → `dbt deps` → `dbt parse` → download production manifest → `dbt build --select state:modified+ --defer --state <prod-manifest>` in a PR schema → drop PR schema on close |
-| `ci-python.yml` | Pull request changing `data_generator/**` or `airflow/**` | Ruff (lint + format check) → pytest (unit tests) → DAG import test (`DagBag` without errors) → Docker image build (not pushed) |
-| `ci-docs.yml` *(optional)* | Pull request changing `docs/**` | Markdown link check |
+| `ci.yml` · `python` | Pull request | `uv sync` → ruff (lint + format check) → pytest |
+| `ci.yml` · `sql-lint` | Pull request | SQLFluff on `dbt/models` and `dbt/tests` (jinja templater, no credentials) |
+| `ci.yml` · `airflow-image` | Pull request | Build the Airflow image (not pushed) → DAG integrity check inside it |
+| `ci.yml` · `dbt` | Pull request | Private key from a secret → download the production manifest → `dbt build --select state:modified+ --defer --state prod-manifest --target ci` in `CI_PR_<n>_*` (full build if no manifest yet) |
+| `pr-cleanup.yml` | Pull request closed | `dbt run-operation drop_ci_schemas`: drops `CI_PR_<n>_*` |
 
 ### 6.2. Slim CI explained
 
@@ -115,24 +119,28 @@ The Airflow image is tagged with the same version (`ghcr.io/<owner>/sales-airflo
 | `--defer` | For unchanged upstream models, read the **production** tables instead of rebuilding them in the CI schema |
 | Result | A PR that changes one model builds and tests a handful of models instead of the whole project: faster CI and fewer warehouse credits |
 
-The production manifest is published by the deploy workflow. Where it is stored (GitHub Actions artifact, release asset or Snowflake stage) is decided in Stage 7.
+The production manifest is produced by `manifest.yml` on every push to `main` (`dbt parse --target prod`) and stored as a GitHub Actions artifact for 90 days (P-07, ADR-0020).
 
 ### 6.3. Code quality
 
 | Tool | Scope | Purpose |
 |---|---|---|
-| SQLFluff | dbt SQL | Consistent SQL style; catches common errors. Templater (`dbt` vs `jinja`) chosen in Stage 7. |
+| SQLFluff | dbt SQL | Owner's conventions (no table aliases, no alignment) + core rules; `jinja` templater (P-08). `make lint-sql` |
 | Ruff | Python (generator, DAGs) | Lint and formatting |
 | pytest | Python | Unit tests for generator logic and DAG helpers |
 | dbt `parse` / `compile` | dbt | Project compiles; references valid |
-| pre-commit *(to be evaluated)* | Local | Run the same linters before each commit |
+| pre-commit | — | Not adopted (P-08): the CI gate blocks non-compliant code |
 
 ## 7. Continuous Delivery
 
-| Workflow | Trigger | Steps |
+| Workflow / command | Trigger | Steps |
 |---|---|---|
-| `cd-dbt.yml` | Push to `main` (after merge) changing `dbt/**` | `dbt build --select state:modified+ --target prod` → publish the new production `manifest.json` |
-| `cd-airflow.yml` | Git tag `v*` | Build the Airflow image (Airflow + DAGs + dbt project + dbt virtualenv) → push to GHCR with the version tag |
+| `manifest.yml` | Push to `main` | `dbt parse --target prod` → store `manifest.json` (artifact `prod-manifest`) |
+| `docs.yml` | Push to `main` | `dbt docs generate` → publish on GitHub Pages |
+| `release.yml` | Git tag `v*` | Build the Airflow image (Airflow + DAGs + dbt project + dbt virtualenv) from the tagged commit → push `ghcr.io/<owner>/sales-analytics-airflow:vX.Y.Z` and `:latest` |
+| `make deploy VERSION=vX.Y.Z` | Manual, on the host | Pull the released image → restart Airflow with it |
+
+**No `cd-dbt.yml`** (ADR-0020): production dbt runs only inside Airflow, from the deployed image. A merge changes production when its release is deployed, never before.
 
 ### 7.1. Release flow end to end
 
@@ -146,27 +154,26 @@ sequenceDiagram
     participant HOST as Local host (prod)
 
     Dev->>GH: push branch + open PR
-    GH->>GA: ci-dbt / ci-python
-    GA->>SF: build modified models in CI_PR schema
-    GA-->>GH: checks green
+    GH->>GA: ci.yml (python, sql-lint, airflow-image, dbt)
+    GA->>SF: build modified models in CI_PR schemas (defer to prod)
+    GA-->>GH: checks green (required to merge)
     Dev->>GH: squash merge to main
-    GH->>GA: cd-dbt
-    GA->>SF: build modified models in ANALYTICS (prod)
-    GA->>GA: publish prod manifest
-    Dev->>GH: create tag v0.6.0
-    GH->>GA: cd-airflow
-    GA->>REG: push image sales-airflow:v0.6.0
-    Dev->>HOST: make deploy VERSION=v0.6.0
-    HOST->>REG: pull image v0.6.0
-    HOST->>HOST: restart Airflow with new image
-    Note over HOST,SF: daily runs now use v0.6.0
+    GH->>GA: manifest.yml, docs.yml, pr-cleanup.yml
+    GA->>SF: drop CI_PR schemas
+    Dev->>GH: create tag v0.7.0
+    GH->>GA: release.yml
+    GA->>REG: push image sales-analytics-airflow:v0.7.0
+    Dev->>HOST: make deploy VERSION=v0.7.0
+    HOST->>REG: pull image v0.7.0
+    HOST->>HOST: restart Airflow with the new image
+    HOST->>SF: daily sales_pipeline: dbt build --target prod
 ```
 
 **Why is the last step manual?** The production "server" is a local machine that GitHub's runners cannot reach. In a cloud deployment the same image would be rolled out automatically (Kubernetes, managed Airflow). See [ADR-0010](../decisions/0010-container-image-deployment-model.md).
 
 ### 7.2. Post-deploy checks
 
-1. `cd-dbt` run green (models and tests).
+1. `release` run green; the image tag exists in GHCR.
 2. Airflow UI shows the new image version (exposed as an environment variable).
 3. Trigger `sales_pipeline` manually once, or wait for the next scheduled run, and confirm success.
 4. Spot-check Net Revenue for the last complete month against the previous value.
@@ -184,7 +191,7 @@ Needed when a logic change affects historical rows of an incremental model, or p
 
 | What failed | Rollback |
 |---|---|
-| dbt code (bad logic deployed) | `git revert` the merge commit → PR → CI → merge → `cd-dbt` redeploys the previous logic |
+| dbt code (bad logic deployed) | `make deploy VERSION=<previous tag>` (immediate), then `git revert` the merge commit → PR → CI → merge → new tag and deploy |
 | Data in production tables | Snowflake **Time Travel** (`AT(OFFSET => ...)` / `UNDROP`) or the clone created before a full refresh |
 | Airflow image | `make deploy VERSION=<previous tag>`: the previous image is still in the registry |
 | Snowflake configuration (roles, grants) | Re-apply the previous version of the SQL scripts from Git |

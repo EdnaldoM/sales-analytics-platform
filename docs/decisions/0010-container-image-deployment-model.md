@@ -21,6 +21,7 @@ Deploy the orchestration layer as a **versioned container image**:
 1. On a version tag, GitHub Actions **builds** the image (official Airflow + DAGs + dbt project + dbt virtualenv) and **pushes** it to the **GitHub Container Registry (GHCR)** as `sales-airflow:vX.Y.Z`.
 2. The production host, which is the local machine playing the server role, **pulls** that version and restarts Airflow (`make deploy VERSION=vX.Y.Z`).
 3. dbt model changes merged to `main` are also applied to the production warehouse by GitHub Actions (`cd-dbt`), which can reach Snowflake over the internet.
+   > **Update (2026-11-29):** not implemented. Production dbt runs only inside Airflow, from the deployed image ([ADR-0020](0020-ci-cd-with-github-actions.md), D-84).
 
 ### Mapping to a cloud deployment
 

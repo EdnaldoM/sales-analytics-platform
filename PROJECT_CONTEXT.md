@@ -2,7 +2,7 @@
 
 > Living document that keeps the technical context of the project across work sessions. **Updated at the end of every stage.**
 >
-> **Current stage:** 7 (CI/CD) · **Status:** Planning · **Last completed:** Stage 6 (`v0.6.0`) · **Last updated:** 2026-11-28
+> **Current stage:** 8 (Power BI) · **Status:** Planning · **Last completed:** Stage 7 (`v0.7.0`) · **Last updated:** 2026-11-29
 
 ## 1. Current architecture (summary)
 
@@ -135,6 +135,20 @@ Details: [docs/architecture/architecture-overview.md](docs/architecture/architec
 | D-77 | Daily 06:00 America/New_York, `catchup=False`, `max_active_runs=1`, 2 retries | ADR-0019 |
 | D-78 | DAG integrity check inside the image (`make airflow-test`) | `airflow/tests/check_dags.py` |
 
+### 2.9. Stage 7: CI/CD
+
+| # | Decision | Reference |
+|---|---|---|
+| D-79 | CI on every pull request: `python`, `sql-lint`, `airflow-image`, `dbt` (required checks) | [ADR-0020](docs/decisions/0020-ci-cd-with-github-actions.md) |
+| D-80 | Slim CI: `state:modified+ --defer` against the production manifest, `DBT_CI_SVC` in `CI_PR_<n>_*`; full build without manifest | ADR-0020 |
+| D-81 | `pr-cleanup.yml` drops `CI_PR_<n>_*` when the pull request closes | `dbt/macros/drop_ci_schemas.sql` |
+| D-82 | `release.yml`: tag `v*` → image in GHCR (`vX.Y.Z`, `latest`) | ADR-0020 |
+| D-83 | Manual deployment `make deploy VERSION=...`; rollback = previous tag | `Makefile` |
+| D-84 | No `cd-dbt.yml`: production dbt only inside Airflow (updates ADR-0010) | ADR-0020 |
+| D-85 | dbt docs on GitHub Pages (`docs.yml`), optional production catalog (`DOCS_CATALOG=true`) | ADR-0020 |
+| D-86 | Actions pinned to release tags; secrets via environment variables | `.github/workflows/` |
+| D-87 | Airbyte container restart policy set to `no` by `make airbyte-up/down` (no automatic start after a Docker restart) | `Makefile` |
+
 ## 3. Pending decisions
 
 | # | Topic | Stage | Notes |
@@ -145,15 +159,15 @@ Details: [docs/architecture/architecture-overview.md](docs/architecture/architec
 | ~~P-04~~ | ~~`on_schema_change` for incremental models~~ | — | Resolved: `append_new_columns` (D-60) |
 | ~~P-05~~ | ~~Intermediate model materializations~~ | — | Resolved: views, identity resolution as table (D-60) |
 | ~~P-06~~ | ~~Grants mechanism; column vs tag-based masking~~ | — | Resolved: future grants in SQL, tag-based masking (D-61, D-62) |
-| P-07 | Where the production `manifest.json` is stored for Slim CI | 7 | Artifact, release asset or Snowflake stage |
-| P-08 | SQLFluff templater (`dbt` vs `jinja`); adoption of pre-commit | 7 | |
-| P-09 | Confirm GitHub Free branch-protection and Actions-minutes rules for public repositories | 7 | |
+| ~~P-07~~ | ~~Production manifest storage~~ | — | Resolved: GitHub Actions artifact from `dbt parse` on `main` (ADR-0020) |
+| ~~P-08~~ | ~~SQLFluff templater; pre-commit~~ | — | Resolved: `jinja` templater, AL07 forced; no pre-commit (ADR-0020) |
+| ~~P-09~~ | ~~Branch protection and Actions minutes~~ | — | Resolved: `main` protected with 4 required checks; free for public repositories (ADR-0020) |
 | ~~P-10~~ | ~~Repository license~~ | — | Resolved: MIT (D-32) |
 | ~~P-11~~ | ~~Ingestion tool~~ | — | Resolved: Airbyte kept, dlt documented in ADR-0016 (D-50) |
 
 ## 4. Repository structure
 
-**Current (Stage 6):**
+**Current (Stage 7):**
 
 ```text
 .
@@ -166,9 +180,11 @@ Details: [docs/architecture/architecture-overview.md](docs/architecture/architec
 ├── infrastructure/postgres/ compose.yaml + init/ (databases, roles, tables, grants)
 ├── infrastructure/snowflake/ README + setup/ (01–07) + checks/ (setup_check, row_counts, governance_tests.py)
 ├── infrastructure/airbyte/  Terraform: versions · variables · main · outputs + .terraform.lock.hcl + tf.sh
+├── .github/workflows/       ci · manifest · pr-cleanup · docs · release
 ├── airflow/                 Dockerfile · compose.yaml · requirements-*.txt · dags/ · tests/check_dags.py
 ├── dbt/                     dbt_project · profiles · packages · macros · seeds · snapshots
 │                            models/{staging/<system>, intermediate, marts} (SQL + YAML pairs) · tests (DQ)
+│                            .sqlfluff · sqlfluff_libs/ (lint stand-ins for dbt_utils)
 ├── data_generator/          cli · config · catalog · records · timeutils · reference · orders
 │                            quality · simulate · seed · db
 ├── tests/                   conftest + test_money · test_determinism · test_invariants
@@ -180,7 +196,7 @@ Details: [docs/architecture/architecture-overview.md](docs/architecture/architec
     ├── governance/      data-governance.md + evidence/
     ├── dataops/         dataops-strategy.md
     ├── modernization/   legacy-migration.md
-    ├── decisions/       README.md + ADR 0001–0019
+    ├── decisions/       README.md + ADR 0001–0020
     └── diagrams/        architecture-overview.drawio.svg
 ```
 
@@ -196,7 +212,8 @@ Versions are chosen and pinned in each stage after checking the official documen
 | uv | 0.13.9 (machine 1) | `required-version >=0.13` |
 | PostgreSQL image | `postgres:18.7` | Debian trixie based |
 | Faker · psycopg[binary] | 40.63.0 · 3.3.9 | Group `generator`, locked in `uv.lock` |
-| pytest · ruff | 9.2.0 · 0.17.6 | Group `dev`, locked in `uv.lock` |
+| pytest · ruff · sqlfluff | 9.2.0 · 0.17.6 · 4.5.0 | Group `dev`, locked in `uv.lock` |
+| GitHub Actions | checkout v7 · setup-uv v10.4.0 · build-push v7 · login v4 · metadata v6 · upload-artifact v7 · pages v5 | `ubuntu-latest` runners (Ubuntu 26.04) |
 | Airbyte `abctl` · platform (chart) | v0.30.4 · 2.6.0 | Local kind cluster; ingress-nginx 4.15.1 |
 | Airbyte connectors | source-postgres 3.8.13 · destination-snowflake 5.2.3 | Pinned in the Terraform data sources; destination ≥ 5.x requires key pair or PAT |
 | Terraform · provider `airbytehq/airbyte` | 1.17.2 (Docker image `hashicorp/terraform`) · 1.3.3 | Provider locked in `.terraform.lock.hcl` |
@@ -225,7 +242,7 @@ Versions are chosen and pinned in each stage after checking the official documen
 | 4. dbt | ✅ Done | `v0.4.0` |
 | 5. Governance | ✅ Done | `v0.5.0` |
 | 6. Airflow | ✅ Done | `v0.6.0` |
-| 7. CI/CD | Not started | |
+| 7. CI/CD | ✅ Done | `v0.7.0` |
 | 8. Power BI + final validation | Not started | |
 
 ## 7. Commits
@@ -245,7 +262,10 @@ Commits are executed by the project owner. This table records them after confirm
 | 2026-11-28 | `91b70ef` | 4 | `feat: dbt silver layer (stage 4) (#8)`: staging, snapshot, intermediate, unit tests |
 | 2026-11-28 | `dce9dda` | 4 | `feat: dbt gold layer and data quality tests (stage 4) (#9)` (tag `v0.4.0`) |
 | 2026-11-28 | `3365825` | 5 | `feat: governance and security (stage 5) (#10)` (tag `v0.5.0`) |
-| 2026-11-28 | PR #11 | 6 | Airflow image, Compose, `sales_pipeline` and `simulate_source_activity` DAGs, stage 6 docs (tag `v0.6.0`) |
+| 2026-11-28 | `cb55eb0` | 6 | `feat: airflow orchestration (stage 6) (#11)` (tag `v0.6.0`) |
+| 2026-11-29 | `603969b` | 7 | `ci: ci/cd with github actions (stage 7) (#12)` |
+| 2026-11-29 | PR #13 | 7 | Test PR (alias + Slim CI), closed without merge |
+| 2026-11-29 | PR #14 | 7 | Docs on GitHub Pages, stage 7 docs (tag `v0.7.0`) |
 
 ## 8. Tests and validations executed
 
@@ -288,6 +308,10 @@ Commits are executed by the project owner. This table records them after confirm
 | 2026-11-28 | `sales_pipeline` without new data | ✅ run success, all downstream tasks `skipped` |
 | 2026-11-28 | `sales_pipeline` with source PostgreSQL stopped | ✅ check failed after retries, downstream `upstream_failed`, dbt not run |
 | 2026-11-28 | `make governance-test` after the Airflow production build | ✅ 7/7 |
+| 2026-11-29 | First CI run (PR #12): after pinning `setup-uv` and tolerating a missing manifest | ✅ 4/4; dbt full build in CI 159 pass + 2 warnings (46 s); image build ~1–3 min |
+| 2026-11-29 | Post-merge: `manifest.yml` and `pr-cleanup.yml` | ✅ artifact `prod-manifest` (134 KB); `CI_PR_12_*` schemas dropped |
+| 2026-11-29 | Test PR #13 (alias in a staging model) | ✅ `sql-lint` failed (AL07) and merge BLOCKED; Slim CI built 3 models (18 nodes instead of 161) in 26 s |
+| 2026-11-29 | Docs generation without credentials (`--empty-catalog --no-compile` after `parse`) | ✅ index, manifest, catalog |
 
 ## 9. Known issues and observations
 
@@ -318,15 +342,21 @@ Commits are executed by the project owner. This table records them after confirm
 | K-23 | Airbyte's ingress is published on `0.0.0.0:8000` by abctl | The Airbyte UI could be reachable from the local network, depending on WSL networking | Accepted locally (login required); restrict with a firewall if needed |
 | K-24 | Airflow 3.4 API differences from 2.x: `DagBag(include_examples=...)` removed, `airflow.sdk.DAG`, providers `standard` for Bash/Python operators | Old examples fail | Follow the 3.4 docs; examples disabled by `AIRFLOW__CORE__LOAD_EXAMPLES` |
 | K-25 | The schedule fires only while the machine is on | Missed days are not backfilled | By design (`catchup=False`): the latest interval runs once after start-up; manual trigger available |
+| K-26 | After `wsl --shutdown`, Docker restarted the Airbyte (kind) container by itself and the cluster came back broken | ~5 GB RAM used, UI not answering | `make airbyte-up/down` set the restart policy to `no` (D-87) |
+| K-27 | `astral-sh/setup-uv` publishes only full version tags (no `v10`) | `unable to find version v10` | Pin full versions |
+| K-28 | First CI pull request: `gh run list --workflow manifest.yml` errors when the workflow is not on `main` yet | dbt CI job failed | Tolerate the error; full build without manifest |
+| K-29 | SQLFluff AL07 is disabled for every dialect unless `force_enable = True` | Aliases were not reported | Forced in `dbt/.sqlfluff` |
+| K-30 | `dbt docs generate` compiles models and opens a connection, even with `--empty-catalog` | Fails without credentials | `dbt parse` + `docs generate --empty-catalog --no-compile` (no compiled SQL in the site) |
 
 ## 10. Next activities
 
-**Stage 7: CI/CD.** The plan is presented for approval before any implementation:
+**Stage 8: Power BI and final validation.** The plan is presented for approval before any implementation:
 
-1. `ci-python.yml`: ruff + pytest + DAG integrity check in the built image (not pushed).
-2. `ci-dbt.yml`: SQLFluff (owner's conventions: AL07, LT01; resolve P-08) → `dbt build --select state:modified+ --defer` in `CI_PR_<n>` schemas with `DBT_CI_SVC`; drop the PR schemas on close; resolve P-07 (production manifest storage).
-3. Release on tag `v*`: build and push the Airflow image to GHCR; `make deploy VERSION=vX.Y.Z` pulls and restarts Airflow (ADR-0010).
-4. GitHub secrets for Snowflake (CI user, prod manifest access); branch protection (resolve P-09).
+1. Check the current Power BI Desktop Snowflake connector (authentication options for `ANALYST`, key pair vs password + MFA) and the PBIP/PBIR format status.
+2. `ANALYST_DEMO` user (D-65) and the connection to `ANALYTICS.MARTS` with role `ANALYST`, warehouse `REPORTING_WH`.
+3. PBIP project in `powerbi/`: semantic model as TMDL (tables, relationships incl. inactive order date on returns, DAX measures from metrics-definition.md), report pages as PBIR; visual polish by the owner in Desktop.
+4. Validation: Net Revenue in Power BI vs Gold (CC-10), masked email (T-G8).
+5. Final clean-clone acceptance test on machine 2 (getting-started section 8), `v1.0.0`.
 
 ## 11. How to resume in a new session
 
