@@ -1,0 +1,5 @@
+faker==40.63.0
+psycopg==3.3.9
+psycopg-binary==3.3.9 ; implementation_name != 'pypy'
+typing-extensions==4.16.0
+tzdata==2026.6 ; sys_platform == 'win32'

@@ -1,0 +1,173 @@
+# Airflow 3, local deployment (ADR-0008): LocalExecutor, one metadata database.
+# Trimmed from the official docker-compose.yaml of Airflow 3.4.0: no Redis,
+# Celery workers or Flower (one host does not need a distributed executor).
+#
+# Run from the repository root (the Makefile wraps this):
+#   docker compose --env-file .env -f airflow/compose.yaml up -d
+#
+# Network: every container joins the Docker network "kind" (created by abctl), where
+#   sources-postgres              = the source PostgreSQL (alias set by `make up`)
+#   airbyte-abctl-control-plane   = Airbyte (its ingress listens on port 80)
+
+name: sales-analytics-airflow
+
+x-airflow-common: &airflow-common
+  image: ${AIRFLOW_IMAGE:-sales-analytics-airflow:dev}
+  env_file: ../.env # PostgreSQL, Airbyte and Snowflake settings; connections below
+  environment: &airflow-common-env
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__CORE__AUTH_MANAGER: airflow.api_fastapi.auth.managers.simple.simple_auth_manager.SimpleAuthManager
+    AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_USERS: admin:admin
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:${AIRFLOW_DB_PASSWORD:?set AIRFLOW_DB_PASSWORD in .env}@airflow-db/airflow
+    AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY:?set AIRFLOW_FERNET_KEY in .env}
+    AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW_JWT_SECRET:?set AIRFLOW_JWT_SECRET in .env}
+    AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-apiserver:8080/execution/
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW__CORE__DEFAULT_TIMEZONE: America/New_York
+    AIRFLOW__CORE__PARALLELISM: "4" # few tasks at a time: memory is shared with Airbyte
+    AIRFLOW__SCHEDULER__ENABLE_HEALTH_CHECK: "true"
+
+    # Connections (Airflow reads AIRFLOW_CONN_<ID> as a connection with id <id>)
+    AIRFLOW_CONN_AIRBYTE_DEFAULT: >-
+      {"conn_type": "airbyte", "host": "http://airbyte-abctl-control-plane/api/public/v1/",
+       "login": "${AIRBYTE_CLIENT_ID}", "password": "${AIRBYTE_CLIENT_SECRET}",
+       "extra": {"token_url": "http://airbyte-abctl-control-plane/api/public/v1/applications/token"}}
+    AIRFLOW_CONN_SOURCES_POSTGRES: >-
+      {"conn_type": "postgres", "host": "sources-postgres", "port": 5432,
+       "login": "airbyte_reader", "password": "${AIRBYTE_READER_PASSWORD}", "schema": "ecommerce"}
+    AIRFLOW_CONN_SNOWFLAKE_PROD: >-
+      {"conn_type": "snowflake", "login": "DBT_PROD_SVC",
+       "extra": {"account": "${SNOWFLAKE_ACCOUNT}", "warehouse": "TRANSFORM_WH",
+                 "role": "TRANSFORMER_PROD", "database": "RAW",
+                 "private_key_file": "/opt/keys/dbt_prod_svc.p8"}}
+
+    # Airflow variable airbyte_connection_ids (JSON), from `make airbyte-connection-ids`
+    AIRFLOW_VAR_AIRBYTE_CONNECTION_IDS: ${AIRBYTE_CONNECTION_IDS:?set AIRBYTE_CONNECTION_IDS in .env}
+
+    # dbt (production target) and the generator (simulate DAG). dbt writes its
+    # artifacts and logs to /tmp: the project folder in the image is read-only.
+    DBT_PROFILES_DIR: /opt/project/dbt
+    DBT_TARGET_PATH: /tmp/dbt/target
+    DBT_LOG_PATH: /tmp/dbt/logs
+    DBT_SEND_ANONYMOUS_USAGE_STATS: "false"
+    DBT_TARGET: prod
+    DBT_PRIVATE_KEY_PATH: /opt/keys/dbt_prod_svc.p8
+    POSTGRES_HOST: sources-postgres
+    POSTGRES_PORT: "5432"
+  volumes:
+    - ./logs:/opt/airflow/logs
+    # Private key of DBT_PROD_SVC: mounted read-only, never copied into the image
+    - ${HOME}/.snowflake/keys/dbt_prod_svc.p8:/opt/keys/dbt_prod_svc.p8:ro
+  user: "${AIRFLOW_UID:-50000}:0"
+  networks: [kind]
+  depends_on: &airflow-common-depends-on
+    airflow-db:
+      condition: service_healthy
+
+services:
+  airflow-db:
+    image: postgres:18.7
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: ${AIRFLOW_DB_PASSWORD}
+      POSTGRES_DB: airflow
+    volumes:
+      - airflow_db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "airflow"]
+      interval: 10s
+      retries: 5
+      start_period: 5s
+    deploy:
+      resources: { limits: { memory: 512m } }
+    networks: [kind]
+
+  airflow-init:
+    <<: *airflow-common
+    entrypoint: /bin/bash
+    command: ["-c", "airflow db migrate && airflow version"]
+    user: "0:0"
+    depends_on: *airflow-common-depends-on
+
+  airflow-apiserver:
+    <<: *airflow-common
+    ports:
+      - "127.0.0.1:8080:8080" # this machine only
+    environment:
+      <<: *airflow-common-env
+      # Password of the "admin" user, from .env (SimpleAuthManager reads this file)
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_PASSWORDS_FILE: /opt/airflow/passwords.json
+    entrypoint: /bin/bash
+    command:
+      - -c
+      - |
+        printf '{"admin": "%s"}' "$${AIRFLOW_ADMIN_PASSWORD:?set AIRFLOW_ADMIN_PASSWORD in .env}" > /opt/airflow/passwords.json
+        exec /entrypoint airflow api-server
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:8080/api/v2/monitor/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    deploy:
+      resources: { limits: { memory: 1g } }
+    depends_on:
+      <<: *airflow-common-depends-on
+      airflow-init:
+        condition: service_completed_successfully
+
+  airflow-scheduler:
+    <<: *airflow-common
+    command: scheduler # LocalExecutor: tasks (dbt included) run inside this container
+    healthcheck:
+      test: ["CMD-SHELL", 'airflow jobs check --job-type SchedulerJob --hostname "$${HOSTNAME}"']
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    deploy:
+      resources: { limits: { memory: 2g } }
+    depends_on:
+      <<: *airflow-common-depends-on
+      airflow-init:
+        condition: service_completed_successfully
+
+  airflow-dag-processor:
+    <<: *airflow-common
+    command: dag-processor
+    healthcheck:
+      test: ["CMD-SHELL", 'airflow jobs check --job-type DagProcessorJob --hostname "$${HOSTNAME}"']
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    deploy:
+      resources: { limits: { memory: 768m } }
+    depends_on:
+      <<: *airflow-common-depends-on
+      airflow-init:
+        condition: service_completed_successfully
+
+  airflow-triggerer:
+    <<: *airflow-common
+    command: triggerer # runs deferrable sensors (Airbyte job waits) without a worker slot
+    healthcheck:
+      test: ["CMD-SHELL", 'airflow jobs check --job-type TriggererJob --hostname "$${HOSTNAME}"']
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    deploy:
+      resources: { limits: { memory: 768m } }
+    depends_on:
+      <<: *airflow-common-depends-on
+      airflow-init:
+        condition: service_completed_successfully
+
+volumes:
+  airflow_db:
+
+networks:
+  kind:
+    external: true # created by abctl (make airbyte-up)

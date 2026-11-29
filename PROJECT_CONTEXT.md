@@ -2,7 +2,7 @@
 
 > Living document that keeps the technical context of the project across work sessions. **Updated at the end of every stage.**
 >
-> **Current stage:** 6 (Airflow) · **Status:** Planning · **Last completed:** Stage 5 (`v0.5.0`) · **Last updated:** 2026-11-28
+> **Current stage:** 7 (CI/CD) · **Status:** Planning · **Last completed:** Stage 6 (`v0.6.0`) · **Last updated:** 2026-11-28
 
 ## 1. Current architecture (summary)
 
@@ -119,6 +119,22 @@ Details: [docs/architecture/architecture-overview.md](docs/architecture/architec
 | D-66 | Contracts enforced on the 6 Gold models; freshness warn 26 h / error 50 h; expected-anomaly tests (orphan SKU < 0.5%, unmatched < 35%, warn) | `dbt/models/marts/*.yml`, `dbt/tests/` |
 | D-67 | Governance tests T-G1…T-G7 automated (`make governance-test`, Python connector, `USE SECONDARY ROLES NONE`) | [evidence](docs/governance/evidence/stage-5-governance-tests.md) |
 
+### 2.8. Stage 6: Airflow
+
+| # | Decision | Reference |
+|---|---|---|
+| D-68 | Airflow 3.4.0 (Python 3.12) + providers pinned to the official constraints | [ADR-0019](docs/decisions/0019-airflow-local-deployment.md) |
+| D-69 | One image: Airflow + providers, `/opt/dbt-venv`, `/opt/generator-venv`, dbt project with packages, DAGs; no secrets | `airflow/Dockerfile` |
+| D-70 | Trimmed official Compose, LocalExecutor, 6 services with memory limits, SimpleAuthManager | `airflow/compose.yaml` |
+| D-71 | Airflow joins the `kind` network: `sources-postgres`, `airbyte-abctl-control-plane` | ADR-0019 |
+| D-72 | Connections as `AIRFLOW_CONN_*` from `.env`; `airbyte_connection_ids` variable; prod key mounted read-only | ADR-0019 |
+| D-73 | `check_new_source_data`: source newer than RAW **or** RAW newer than Gold | ADR-0019, ADR-0015 update |
+| D-74 | Airbyte trigger (async) + deferrable sensor, 3 connections in parallel | `airflow/dags/sales_pipeline.py` |
+| D-75 | `dbt source freshness` → `dbt build --target prod` (`BashOperator`) | ADR-0019 |
+| D-76 | Manual DAG `simulate_source_activity` | `airflow/dags/` |
+| D-77 | Daily 06:00 America/New_York, `catchup=False`, `max_active_runs=1`, 2 retries | ADR-0019 |
+| D-78 | DAG integrity check inside the image (`make airflow-test`) | `airflow/tests/check_dags.py` |
+
 ## 3. Pending decisions
 
 | # | Topic | Stage | Notes |
@@ -137,7 +153,7 @@ Details: [docs/architecture/architecture-overview.md](docs/architecture/architec
 
 ## 4. Repository structure
 
-**Current (Stage 5):**
+**Current (Stage 6):**
 
 ```text
 .
@@ -150,6 +166,7 @@ Details: [docs/architecture/architecture-overview.md](docs/architecture/architec
 ├── infrastructure/postgres/ compose.yaml + init/ (databases, roles, tables, grants)
 ├── infrastructure/snowflake/ README + setup/ (01–07) + checks/ (setup_check, row_counts, governance_tests.py)
 ├── infrastructure/airbyte/  Terraform: versions · variables · main · outputs + .terraform.lock.hcl + tf.sh
+├── airflow/                 Dockerfile · compose.yaml · requirements-*.txt · dags/ · tests/check_dags.py
 ├── dbt/                     dbt_project · profiles · packages · macros · seeds · snapshots
 │                            models/{staging/<system>, intermediate, marts} (SQL + YAML pairs) · tests (DQ)
 ├── data_generator/          cli · config · catalog · records · timeutils · reference · orders
@@ -163,7 +180,7 @@ Details: [docs/architecture/architecture-overview.md](docs/architecture/architec
     ├── governance/      data-governance.md + evidence/
     ├── dataops/         dataops-strategy.md
     ├── modernization/   legacy-migration.md
-    ├── decisions/       README.md + ADR 0001–0018
+    ├── decisions/       README.md + ADR 0001–0019
     └── diagrams/        architecture-overview.drawio.svg
 ```
 
@@ -185,7 +202,7 @@ Versions are chosen and pinned in each stage after checking the official documen
 | Terraform · provider `airbytehq/airbyte` | 1.17.2 (Docker image `hashicorp/terraform`) · 1.3.3 | Provider locked in `.terraform.lock.hcl` |
 | Snowflake | Enterprise trial, AWS US East (N. Virginia) | Account created 2026-11-27 |
 | dbt Core · dbt-snowflake · dbt_utils | 1.12.7 · 1.12.5 · 1.4.1 | Group `dbt` in `uv.lock`; package in `dbt/package-lock.yml`. dbt v2 not used (ADR-0017) |
-| Apache Airflow | TBD (Stage 6) | 3.x; Airbyte provider ≥ 6.x |
+| Apache Airflow (image) | 3.4.0, Python 3.12 · providers airbyte 6.2.0, postgres 7.1.1, snowflake 6.20.0, standard 1.21.0 | Image `sales-analytics-airflow`, ~3.9 GB; metadata DB `postgres:18.7` |
 | Power BI Desktop | TBD (Stage 8) | |
 
 **Documentation tooling used in Stage 1** (not part of the runtime):
@@ -207,7 +224,7 @@ Versions are chosen and pinned in each stage after checking the official documen
 | 3. Snowflake + Airbyte | ✅ Done | `v0.3.0` |
 | 4. dbt | ✅ Done | `v0.4.0` |
 | 5. Governance | ✅ Done | `v0.5.0` |
-| 6. Airflow | Not started | |
+| 6. Airflow | ✅ Done | `v0.6.0` |
 | 7. CI/CD | Not started | |
 | 8. Power BI + final validation | Not started | |
 
@@ -227,7 +244,8 @@ Commits are executed by the project owner. This table records them after confirm
 | 2026-11-28 | `116ade4` | 4 | `feat: dbt foundation (stage 4) (#7)`: grants, developer access, project skeleton |
 | 2026-11-28 | `91b70ef` | 4 | `feat: dbt silver layer (stage 4) (#8)`: staging, snapshot, intermediate, unit tests |
 | 2026-11-28 | `dce9dda` | 4 | `feat: dbt gold layer and data quality tests (stage 4) (#9)` (tag `v0.4.0`) |
-| 2026-11-28 | PR #10 | 5 | Governance: production schemas and users, grants, tag-based PII masking, contracts, governance tests, stage 5 docs (tag `v0.5.0`) |
+| 2026-11-28 | `3365825` | 5 | `feat: governance and security (stage 5) (#10)` (tag `v0.5.0`) |
+| 2026-11-28 | PR #11 | 6 | Airflow image, Compose, `sales_pipeline` and `simulate_source_activity` DAGs, stage 6 docs (tag `v0.6.0`) |
 
 ## 8. Tests and validations executed
 
@@ -262,6 +280,14 @@ Commits are executed by the project owner. This table records them after confirm
 | 2026-11-28 | First production build (`make dbt-build-prod`, `DBT_PROD_SVC`) | ✅ all models and tests; 2 expected warnings |
 | 2026-11-28 | Governance tests T-G1…T-G7 (`make governance-test`) | ✅ 7/7 pass ([evidence](docs/governance/evidence/stage-5-governance-tests.md)); masking kept after a production rebuild of the marts |
 | 2026-11-28 | Dev build with contracts and PII tags | ✅ 159 pass + 2 expected warnings |
+| 2026-11-28 | Airflow → Airbyte API through the `kind` network | ✅ HTTP 200 |
+| 2026-11-28 | `make airflow-test` (DAG integrity) | ✅ 2 DAGs, 0 errors |
+| 2026-11-28 | Memory with Airflow + Airbyte + PostgreSQL | ✅ Airflow ~1.1 GB, Airbyte ~4.5 GB, PostgreSQL ~50 MB (WSL 12 GB) |
+| 2026-11-28 | `simulate_source_activity` run | ✅ success, ~15 s |
+| 2026-11-28 | `sales_pipeline` with new data (scheduled run created on unpause, `catchup=False`) | ✅ check 22 s → syncs 2–3 min in parallel → freshness 15 s → `dbt build` prod 49 s |
+| 2026-11-28 | `sales_pipeline` without new data | ✅ run success, all downstream tasks `skipped` |
+| 2026-11-28 | `sales_pipeline` with source PostgreSQL stopped | ✅ check failed after retries, downstream `upstream_failed`, dbt not run |
+| 2026-11-28 | `make governance-test` after the Airflow production build | ✅ 7/7 |
 
 ## 9. Known issues and observations
 
@@ -289,16 +315,18 @@ Commits are executed by the project owner. This table records them after confirm
 | K-20 | When dbt recreates `dim_customer`, its PII columns are untagged until the post-hook runs (seconds) | Brief window with clear values for analysts | Accepted (ADR-0018); options: blue/green schema swap |
 | K-21 | Snowflake `RLIKE` matches the whole value (implicit anchors) | A partial pattern never matches | Write full patterns (`^\*{5}@.+$`) |
 | K-22 | `to_money('a * b')` cast only `b` (operator precedence) | `gross_amount` typed `NUMBER(38,11)` (values were correct) | Macro wraps the expression in parentheses; found by the Gold contracts |
+| K-23 | Airbyte's ingress is published on `0.0.0.0:8000` by abctl | The Airbyte UI could be reachable from the local network, depending on WSL networking | Accepted locally (login required); restrict with a firewall if needed |
+| K-24 | Airflow 3.4 API differences from 2.x: `DagBag(include_examples=...)` removed, `airflow.sdk.DAG`, providers `standard` for Bash/Python operators | Old examples fail | Follow the 3.4 docs; examples disabled by `AIRFLOW__CORE__LOAD_EXAMPLES` |
+| K-25 | The schedule fires only while the machine is on | Missed days are not backfilled | By design (`catchup=False`): the latest interval runs once after start-up; manual trigger available |
 
 ## 10. Next activities
 
-**Stage 6: Airflow.** The plan is presented for approval before any implementation:
+**Stage 7: CI/CD.** The plan is presented for approval before any implementation:
 
-1. Memory check (K-02): Airflow + Airbyte + PostgreSQL within 12 GB.
-2. Custom image: official Airflow 3.x + dbt Core 1.12 in an isolated virtualenv + the dbt project (ADR-0009); pinned versions.
-3. Docker Compose (official, LocalExecutor, ADR-0008) on the host; connections to Airbyte (API client), PostgreSQL (`airbyte_reader`) and Snowflake (`DBT_PROD_SVC` key mounted at runtime).
-4. DAG `sales_pipeline`: `ShortCircuitOperator` (new data? ADR-0015) → Airbyte syncs (3 connections) → `dbt source freshness` → `dbt build --target prod` → governance smoke test; separate DAG for `make simulate`.
-5. Validation: a run with new data, a run without new data (skipped), failure handling and retries.
+1. `ci-python.yml`: ruff + pytest + DAG integrity check in the built image (not pushed).
+2. `ci-dbt.yml`: SQLFluff (owner's conventions: AL07, LT01; resolve P-08) → `dbt build --select state:modified+ --defer` in `CI_PR_<n>` schemas with `DBT_CI_SVC`; drop the PR schemas on close; resolve P-07 (production manifest storage).
+3. Release on tag `v*`: build and push the Airflow image to GHCR; `make deploy VERSION=vX.Y.Z` pulls and restarts Airflow (ADR-0010).
+4. GitHub secrets for Snowflake (CI user, prod manifest access); branch protection (resolve P-09).
 
 ## 11. How to resume in a new session
 

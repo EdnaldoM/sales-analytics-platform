@@ -2,7 +2,7 @@
 
 An end-to-end **Modern Data Stack** learning project: from synthetic operational data to a governed, tested and orchestrated analytics platform, built around one business metric, **Net Revenue**.
 
-> **Project status:** Stage 5 of 8 completed: synthetic source systems in PostgreSQL, incremental ingestion into Snowflake with Airbyte, a tested dbt star schema that reconciles to the cent with the sources, and governance (least-privilege access, PII masking) proven by automated tests. See [Roadmap](#roadmap) and [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
+> **Project status:** Stage 5 of 8 completed: synthetic source systems in PostgreSQL, incremental ingestion into Snowflake with Airbyte, a tested dbt star schema that reconciles to the cent with the sources, governance (least-privilege access, PII masking) proven by automated tests, and a daily Airflow pipeline that runs only when there is new data. See [Roadmap](#roadmap) and [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
 >
 > Cedar & Co. is a **fictional company**. All data is synthetic, generated with Python and Faker.
 
@@ -176,8 +176,9 @@ sales-analytics-platform/
 ├── infrastructure/airbyte/    # Stage 3: Airbyte sources, destination, connections (Terraform)
 ├── dbt/                       # Stage 4: dbt project (staging, intermediate, snapshot, marts, tests)
 │
+├── airflow/                   # Stage 6: Dockerfile, Compose, DAGs, DAG integrity check
+│
 │   # planned (added stage by stage)
-├── airflow/                   # Stage 6: Dockerfile, Compose, DAGs
 ├── powerbi/                   # Stage 8: Power BI project (PBIP)
 └── .github/workflows/         # Stage 7: CI/CD
 ```
@@ -194,6 +195,7 @@ Every significant decision is recorded as an ADR with its context, alternatives 
 | Airbyte sync mode, watermark and configuration as code (Terraform) | [0016](docs/decisions/0016-airbyte-ingestion-configuration.md) |
 | dbt Core 1.12 (not v2), incremental facts, tests and conventions | [0017](docs/decisions/0017-dbt-transformation-layer.md) |
 | Access grants and tag-based PII masking | [0018](docs/decisions/0018-access-and-pii-masking.md) |
+| Airflow image, local deployment and pipeline DAG | [0019](docs/decisions/0019-airflow-local-deployment.md) |
 | Separate sales and returns facts | [0013](docs/decisions/0013-separate-sales-and-returns-facts.md) |
 | Container image deployment model | [0010](docs/decisions/0010-container-image-deployment-model.md) |
 
@@ -208,8 +210,8 @@ Every significant decision is recorded as an ADR with its context, alternatives 
 | 3 | Snowflake setup and Airbyte ingestion | ✅ Done |
 | 4 | dbt transformations and modeling | ✅ Done |
 | 5 | Governance and security | ✅ Done |
-| 6 | Airflow orchestration | Next |
-| 7 | CI/CD with GitHub Actions | Planned |
+| 6 | Airflow orchestration | ✅ Done |
+| 7 | CI/CD with GitHub Actions | Next |
 | 8 | Power BI, final validation, clean-clone test | Planned |
 
 ## License
