@@ -100,8 +100,13 @@ final as (
         coupon_allocation.gross_amount,
         coupon_allocation.item_discount_amount,
         coupon_allocation.allocated_order_discount_amount::number(12, 2) as allocated_order_discount_amount,
-        (coupon_allocation.item_discount_amount + coupon_allocation.allocated_order_discount_amount)::number(12, 2) as discount_amount,
-        (coupon_allocation.gross_amount - coupon_allocation.item_discount_amount - coupon_allocation.allocated_order_discount_amount)::number(12, 2) as net_sales_amount,
+        (coupon_allocation.item_discount_amount + coupon_allocation.allocated_order_discount_amount)::number(12, 2)
+            as discount_amount,
+        (
+            coupon_allocation.gross_amount
+            - coupon_allocation.item_discount_amount
+            - coupon_allocation.allocated_order_discount_amount
+        )::number(12, 2) as net_sales_amount,
         coupon_allocation.tax_amount,
         product_cost_history.unit_cost,
         (coupon_allocation.quantity * product_cost_history.unit_cost)::number(12, 2) as cost_amount,
@@ -112,11 +117,11 @@ final as (
         on coupon_allocation.sku = products.sku
     left join product_cost_history
         on products.product_id = product_cost_history.product_id
-        and coupon_allocation.order_date >= product_cost_history.valid_from
-        and (
-            coupon_allocation.order_date < product_cost_history.valid_to
-            or product_cost_history.valid_to is null
-        )
+            and coupon_allocation.order_date >= product_cost_history.valid_from
+            and (
+                coupon_allocation.order_date < product_cost_history.valid_to
+                or product_cost_history.valid_to is null
+            )
 )
 
 select * from final

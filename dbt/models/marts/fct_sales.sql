@@ -30,9 +30,9 @@ order_items as (
     from order_items_enriched
     {% if is_incremental() %}
     where greatest(item_loaded_at, order_loaded_at) > (
-        select dateadd(day, -{{ var('incremental_lookback_days') }}, max(_loaded_at))
-        from {{ this }}
-    )
+            select dateadd(day, -{{ var('incremental_lookback_days') }}, max(_loaded_at))
+            from {{ this }}
+        )
     {% endif %}
 ),
 
@@ -71,8 +71,8 @@ final as (
     -- Point-in-time join: the customer version valid when the order was placed
     left join dim_customer
         on order_items.customer_id = dim_customer.customer_id
-        and order_items.order_ts_local >= dim_customer.valid_from
-        and order_items.order_ts_local < dim_customer.valid_to
+            and order_items.order_ts_local >= dim_customer.valid_from
+            and order_items.order_ts_local < dim_customer.valid_to
 )
 
 select * from final
