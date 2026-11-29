@@ -1,5 +1,3 @@
-/// Facts → dimensions, single direction. Returns have two date roles: refund date (active,
-/// official Net Revenue) and order date (inactive, cohort view with USERELATIONSHIP).
 relationship sales_order_date
 	fromColumn: fct_sales.order_date_key
 	toColumn: dim_date.date_key
