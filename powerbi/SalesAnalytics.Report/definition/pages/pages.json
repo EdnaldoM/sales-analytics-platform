@@ -1,7 +1,12 @@
 {
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/pagesMetadata/1.1.0/schema.json",
   "pageOrder": [
-    "69990cfdd3bda4434877"
+    "overview",
+    "products",
+    "customers",
+    "geography",
+    "returns",
+    "reconciliation"
   ],
-  "activePageName": "69990cfdd3bda4434877"
+  "activePageName": "products"
 }

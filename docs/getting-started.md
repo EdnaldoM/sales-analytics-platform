@@ -57,7 +57,7 @@ Only these tools are installed on the machine. Everything else (Python itself, P
 | uv | 0.13+ (`required-version` in `pyproject.toml`). Installs Python 3.12 itself if missing | 0.13.9 | 2 |
 | `abctl` (Airbyte CLI) | Install: `curl -LsfS https://get.airbyte.com \| bash -` ([guide](https://docs.airbyte.com/platform/deploying-airbyte/abctl)) | v0.30.4 | 3 |
 | Snowflake account | **Enterprise** edition trial | — | 3 |
-| Power BI Desktop | Windows only | — | 8 |
+| Power BI Desktop | Windows only; free; Snowflake connector 2.0 (key pair) | November 2026 release (PBIR default) | 8 |
 
 ### 2.1. Install the tools
 
@@ -184,7 +184,7 @@ Snowflake account identifier, CI and prod service users, private keys. Detailed 
 
 ### 6.3. Power BI *(Stage 8)*
 
-Power BI Desktop connects to Snowflake with the `ANALYST` role. Instructions added in Stage 8.
+Power BI Desktop (Windows) connects to `ANALYTICS.MARTS` as `ANALYST_DEMO` (role `ANALYST`, key pair). Step by step: [powerbi/README.md](../powerbi/README.md#open-the-project-on-a-machine). The Power BI machine needs only Power BI Desktop, Git and its own key pair: no WSL, Docker or `.env`.
 
 ## 7. Running the platform
 

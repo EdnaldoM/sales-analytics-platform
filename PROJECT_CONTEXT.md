@@ -2,7 +2,7 @@
 
 > Living document that keeps the technical context of the project across work sessions. **Updated at the end of every stage.**
 >
-> **Current stage:** 8 (Power BI) · **Status:** In progress · **Last completed:** Stage 7 (`v0.7.1`) · **Last updated:** 2026-11-29
+> **Current stage:** Final validation (clean-clone test, `v1.0.0`) · **Status:** Pending · **Last completed:** Stage 8 (`v0.8.0`) · **Last updated:** 2026-11-29
 
 ## 1. Current architecture (summary)
 
@@ -149,6 +149,20 @@ Details: [docs/architecture/architecture-overview.md](docs/architecture/architec
 | D-86 | Actions pinned to release tags; secrets via environment variables | `.github/workflows/` |
 | D-87 | Airbyte container restart policy set to `no` by `make airbyte-up/down`; `make stop-all` stops Airflow, Airbyte and PostgreSQL before shutting down WSL or the PC | `Makefile` |
 
+### 2.10. Stage 8: Power BI
+
+| # | Decision | Reference |
+|---|---|---|
+| D-88 | `ANALYST_DEMO`: `PERSON`, role `ANALYST`, `REPORTING_WH`, secondary roles off, key pair only | [ADR-0021](docs/decisions/0021-power-bi-semantic-model-and-report.md) |
+| D-89 | One key per machine (`RSA_PUBLIC_KEY`, `RSA_PUBLIC_KEY_2`) | ADR-0021 |
+| D-90 | Import mode on `ANALYTICS.MARTS` | ADR-0021 |
+| D-91 | Connection parameters; server kept out of commits (`skip-worktree`) | [powerbi/README.md](powerbi/README.md) |
+| D-92 | PBIP: TMDL model written as code, PBIR pages generated and polished in Desktop | ADR-0021 |
+| D-93 | 6 tables, single-direction relationships, date table, inactive order-date relationship for the cohort view | ADR-0021 |
+| D-94 | 20 DAX measures mirroring metrics-definition.md, with descriptions and display folders | `powerbi/.../tables/fct_*.tmdl` |
+| D-95 | Explicit types in Power Query (`Int64`, `Currency`) | ADR-0021 |
+| D-96 | 6 pages incl. Reconciliation; dark high-contrast theme | ADR-0021 |
+
 ## 3. Pending decisions
 
 | # | Topic | Stage | Notes |
@@ -181,6 +195,7 @@ Details: [docs/architecture/architecture-overview.md](docs/architecture/architec
 ├── infrastructure/snowflake/ README + setup/ (01–07) + checks/ (setup_check, row_counts, governance_tests.py)
 ├── infrastructure/airbyte/  Terraform: versions · variables · main · outputs + .terraform.lock.hcl + tf.sh
 ├── .github/workflows/       ci · manifest · pr-cleanup · docs · release
+├── powerbi/                 SalesAnalytics.pbip · .SemanticModel (TMDL) · .Report (PBIR, dark theme) · README
 ├── airflow/                 Dockerfile · compose.yaml · requirements-*.txt · dags/ · tests/check_dags.py
 ├── dbt/                     dbt_project · profiles · packages · macros · seeds · snapshots
 │                            models/{staging/<system>, intermediate, marts} (SQL + YAML pairs) · tests (DQ)
@@ -196,7 +211,7 @@ Details: [docs/architecture/architecture-overview.md](docs/architecture/architec
     ├── governance/      data-governance.md + evidence/
     ├── dataops/         dataops-strategy.md
     ├── modernization/   legacy-migration.md
-    ├── decisions/       README.md + ADR 0001–0020
+    ├── decisions/       README.md + ADR 0001–0021
     └── diagrams/        architecture-overview.drawio.svg
 ```
 
@@ -220,7 +235,7 @@ Versions are chosen and pinned in each stage after checking the official documen
 | Snowflake | Enterprise trial, AWS US East (N. Virginia) | Account created 2026-11-27 |
 | dbt Core · dbt-snowflake · dbt_utils | 1.12.7 · 1.12.5 · 1.4.1 | Group `dbt` in `uv.lock`; package in `dbt/package-lock.yml`. dbt v2 not used (ADR-0017) |
 | Apache Airflow (image) | 3.4.0, Python 3.12 · providers airbyte 6.2.0, postgres 7.1.1, snowflake 6.20.0, standard 1.21.0 | Image `sales-analytics-airflow`, ~3.9 GB; metadata DB `postgres:18.7` |
-| Power BI Desktop | TBD (Stage 8) | |
+| Power BI Desktop | November 2026 release (PBIP, TMDL, PBIR default) | Snowflake connector 2.0 (ADBC), key pair; compatibility level 1606 |
 
 **Documentation tooling used in Stage 1** (not part of the runtime):
 
@@ -243,7 +258,7 @@ Versions are chosen and pinned in each stage after checking the official documen
 | 5. Governance | ✅ Done | `v0.5.0` |
 | 6. Airflow | ✅ Done | `v0.6.0` |
 | 7. CI/CD | ✅ Done | `v0.7.0`, `v0.7.1` |
-| 8. Power BI + final validation | Not started | |
+| 8. Power BI + final validation | ✅ Done (clean-clone test pending) | `v0.8.0` |
 
 ## 7. Commits
 
@@ -266,6 +281,7 @@ Commits are executed by the project owner. This table records them after confirm
 | 2026-11-29 | `603969b` | 7 | `ci: ci/cd with github actions (stage 7) (#12)` |
 | 2026-11-29 | PR #13 | 7 | Test PR (alias + Slim CI), closed without merge |
 | 2026-11-29 | `d1b64a6` | 7 | `ci: dbt docs on github pages and stage 7 docs (#14)` (tag `v0.7.1`). Tag `v0.7.0` points to `603969b`: it was pushed before #14 was merged and was kept (published tags are not moved) |
+| 2026-11-29 | PR #15 | 8 | Stage 7 closing records, `ANALYST_DEMO`, Power BI project (TMDL model, PBIR report), stage 8 docs (tag `v0.8.0`) |
 
 ## 8. Tests and validations executed
 
@@ -314,6 +330,9 @@ Commits are executed by the project owner. This table records them after confirm
 | 2026-11-29 | Docs generation without credentials (`--empty-catalog --no-compile` after `parse`) | ✅ index, manifest, catalog |
 | 2026-11-29 | Releases `v0.7.0` and `v0.7.1` | ✅ images in GHCR (public: tags listed without login); docs site online on GitHub Pages |
 | 2026-11-29 | `make deploy VERSION=v0.7.1` | ✅ Airflow containers run `ghcr.io/ednaldom/sales-analytics-airflow:v0.7.1` |
+| 2026-11-29 | Power BI: model loaded with `ANALYST_DEMO` (key pair pasted from the clipboard) | ✅ `fct_sales` 1,009,235 rows = Snowflake |
+| 2026-11-29 | CC-10: Net Revenue in Power BI vs SQL on `ANALYTICS.MARTS` | ✅ $112,484,970.87 in both |
+| 2026-11-29 | T-G8: email and phone in Power BI as `ANALYST` | ✅ masked |
 | 2026-11-29 | `simulate_source_activity` + `sales_pipeline` on the released image, right after an Airbyte restart | ⚠️ trigger timeouts while Airbyte warmed up: 2 syncs passed on retry, `crm` failed 3 times → dbt not run (correct). Re-run: ✅ all tasks, `dbt_build` 51 s |
 
 ## 9. Known issues and observations
@@ -352,17 +371,19 @@ Commits are executed by the project owner. This table records them after confirm
 | K-30 | `dbt docs generate` compiles models and opens a connection, even with `--empty-catalog` | Fails without credentials | `dbt parse` + `docs generate --empty-catalog --no-compile` (no compiled SQL in the site) |
 | K-31 | After an abrupt stop and an automatic restart, the Airbyte (kind) node had no cgroup controllers (`cpu.weight: no such file or directory`); `docker restart` did not fix it; `make airbyte-upgrade` failed reading `PG_VERSION` (owned by the container's postgres user, mode 700) | Airbyte down | Fixed by `make stop-all`, `wsl --shutdown` and a clean `make airbyte-up`. Last resort: `abctl local uninstall --persisted` + reinstall + `make airbyte-apply` (configuration is in Terraform) |
 | K-32 | Right after Airbyte starts, its API can time out for a few minutes | Sync triggers fail; retries usually pass | Wait ~5 min after `make airbyte-up` before triggering `sales_pipeline`; re-run if a sync failed |
+| K-34 | TMDL: a `///` line before an object is its description; relationships have none | Desktop refused to load the project | Comments removed from `relationships.tmdl` |
+| K-35 | Power BI's Snowflake connector returns NUMBER columns as floating point | Ids summed, money as `double` | Explicit `Table.TransformColumnTypes` (`Int64`, `Currency`) in each partition |
+| K-36 | PBIR: the `active` flag on a table column projection broke the table; two measures with different scales in one chart hide the smaller one | Reconciliation page empty; AOV invisible | Flag removed; one measure scale per chart |
+| K-37 | Windows Explorer hangs on `\\wsl.localhost` paths on machine 1 | Key file not selectable | Key pasted from the clipboard (`clip.exe`); Desktop itself opens the project from `\\wsl.localhost` |
 | K-33 | Docker Compose's progress display floods narrow terminals (VS Code panel); `swap limit` warning on WSL | Unreadable output, harmless warning | `--progress plain` for the Airflow commands; the warning only means memory limits apply without swap limits |
 
 ## 10. Next activities
 
-**Stage 8: Power BI and final validation.** The plan is presented for approval before any implementation:
+**Final validation (`v1.0.0`).** Clean-clone acceptance test CC-01…CC-11 on machine 2 (getting-started section 8): full installation, own key pairs (`RSA_PUBLIC_KEY_2`), seed, Airbyte with a full refresh of the connections (machine 2 becomes the data owner; never run Airbyte or Airflow on both machines), `make dbt-build-prod`, `make governance-test`, `make deploy VERSION=v0.8.0`, Power BI refresh. Record the results here and tag `v1.0.0`.
 
-1. Check the current Power BI Desktop Snowflake connector (authentication options for `ANALYST`, key pair vs password + MFA) and the PBIP/PBIR format status.
-2. `ANALYST_DEMO` user (D-65) and the connection to `ANALYTICS.MARTS` with role `ANALYST`, warehouse `REPORTING_WH`.
-3. PBIP project in `powerbi/`: semantic model as TMDL (tables, relationships incl. inactive order date on returns, DAX measures from metrics-definition.md), report pages as PBIR; visual polish by the owner in Desktop.
-4. Validation: Net Revenue in Power BI vs Gold (CC-10), masked email (T-G8).
-5. Final clean-clone acceptance test on machine 2 (getting-started section 8), `v1.0.0`.
+**Snowflake trial:** created 2026-11-27, 30 days or until the credits run out. Before it ends: convert to on-demand with the resource monitor cap, or rebuild a new account from `infrastructure/snowflake/` (D-16).
+
+**Backlog (post-v1.0.0):** Snowflake configuration in Terraform (ADR-0007); continuous deployment of the Airflow image; manifest from the real production run; blue/green build of Gold to close the masking window (K-20); scheduled Power BI refresh (Power BI Service).
 
 ## 11. How to resume in a new session
 

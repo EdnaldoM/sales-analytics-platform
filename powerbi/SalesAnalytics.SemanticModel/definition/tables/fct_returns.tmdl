@@ -1,103 +1,121 @@
 /// Returns fact: one row per return item of a refunded return. Keys of the original sale.
 table fct_returns
+	lineageTag: e4c58e20-f372-4aeb-81cc-0706a0f814db
 
 	/// Refunded amount net of tax, by REFUND date (official view).
 	measure Returns = SUM ( fct_returns[refund_amount] )
 		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
 		displayFolder: Revenue
+		lineageTag: 56d205ab-ecc5-4290-8d80-dd47950ca4e5
 
 	/// Cohort view: refunds attributed to the month of the original order (BQ-11). Uses the inactive relationship.
 	measure 'Returns by Order Date' = CALCULATE ( [Returns], USERELATIONSHIP ( fct_returns[order_date_key], dim_date[date_key] ) )
 		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
 		displayFolder: Returns
+		lineageTag: 62c9daab-4e8f-4fa6-9ad9-5e1b8d4195d7
 
 	/// Refunds of the orders placed in the period / Net Sales of the period (cohort view).
 	measure 'Return Rate' = DIVIDE ( [Returns by Order Date], [Net Sales] )
 		formatString: 0.0%
 		displayFolder: Returns
+		lineageTag: e57dcf13-f979-4d35-a74d-93b41f42c14c
 
 	/// Cost of refunded items (back to inventory), by refund date.
 	measure 'COGS Returned' = SUM ( fct_returns[returned_cost_amount] )
 		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
 		displayFolder: Margin
+		lineageTag: c34777f3-5f1f-4759-bbd4-e2e7eaa1f800
 
 	column return_item_id
 		dataType: int64
 		isHidden
+		lineageTag: 47e06502-f6b0-43ed-b4ff-3f090cd28a09
 		summarizeBy: none
 		sourceColumn: return_item_id
 
 	column return_id
 		dataType: int64
 		isHidden
+		lineageTag: 351a7c40-5558-4efa-8a04-9da23ed8dd87
 		summarizeBy: none
 		sourceColumn: return_id
 
 	column order_item_id
 		dataType: int64
 		isHidden
+		lineageTag: 8d64c776-6e61-4db3-b2c7-176176043e3e
 		summarizeBy: none
 		sourceColumn: order_item_id
 
 	column refund_date_key
 		dataType: int64
 		isHidden
+		lineageTag: febd3222-a9aa-4e02-b7ee-c54352e23ced
 		summarizeBy: none
 		sourceColumn: refund_date_key
 
 	column order_date_key
 		dataType: int64
 		isHidden
+		lineageTag: beb493e8-c533-4eed-970c-094ccee09604
 		summarizeBy: none
 		sourceColumn: order_date_key
 
 	column customer_key
 		dataType: string
 		isHidden
+		lineageTag: a5f9fb97-2953-4829-9b9b-40a9896b5d3d
 		summarizeBy: none
 		sourceColumn: customer_key
 
 	column product_key
 		dataType: string
 		isHidden
+		lineageTag: 20b9c909-f5a7-4b0f-a2b6-cb30b248dda6
 		summarizeBy: none
 		sourceColumn: product_key
 
 	column geography_key
 		dataType: string
 		isHidden
+		lineageTag: ba644cac-ba4e-4590-b5c9-2c225a4f644a
 		summarizeBy: none
 		sourceColumn: geography_key
 
 	column reason_code
 		dataType: string
+		lineageTag: b1670801-0028-42c2-8687-5170b15b2575
 		summarizeBy: none
 		sourceColumn: reason_code
 
 	column quantity_returned
 		dataType: int64
-		formatString: #,0
 		isHidden
+		formatString: #,0
+		lineageTag: 6ec2acf5-5864-42be-820d-71d92ef8e55b
 		summarizeBy: none
 		sourceColumn: quantity_returned
 
 	column refund_amount
 		dataType: decimal
-		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
 		isHidden
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		lineageTag: f3f73485-348e-4c54-979b-2179a56d676a
 		summarizeBy: none
 		sourceColumn: refund_amount
 
 	column returned_cost_amount
 		dataType: decimal
-		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
 		isHidden
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+		lineageTag: 4c3865fd-3739-4a12-81b5-43fee712fb70
 		summarizeBy: none
 		sourceColumn: returned_cost_amount
 
 	column _loaded_at
 		dataType: dateTime
 		isHidden
+		lineageTag: 48cc2c85-8893-470a-ac87-f80b3d2ac1b9
 		summarizeBy: none
 		sourceColumn: _loaded_at
 
@@ -110,6 +128,10 @@ table fct_returns
 				    Marts = Database{[Name = "MARTS", Kind = "Schema"]}[Data],
 				    Data = Marts{[Name = "FCT_RETURNS", Kind = "Table"]}[Data],
 				    // Snowflake returns uppercase names; the model uses the dbt (lowercase) names
-				    Renamed = Table.TransformColumnNames(Data, Text.Lower)
+				    Renamed = Table.TransformColumnNames(Data, Text.Lower),
+				    // Snowflake numbers arrive as decimal floating point: ids and keys as whole numbers,
+				    // money as fixed decimal (Currency, 4 decimals: exact sums)
+				    Typed = Table.TransformColumnTypes(Renamed, {{"return_item_id", Int64.Type}, {"return_id", Int64.Type}, {"order_item_id", Int64.Type}, {"refund_date_key", Int64.Type}, {"order_date_key", Int64.Type}, {"quantity_returned", Int64.Type}, {"refund_amount", Currency.Type}, {"returned_cost_amount", Currency.Type}})
 				in
-				    Renamed
+				    Typed
+

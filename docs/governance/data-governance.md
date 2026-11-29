@@ -180,7 +180,7 @@ These tests prove the controls work. T-G1…T-G7 run with `make governance-test`
 | T-G5 | `TRANSFORMER` | `CREATE TABLE` in `ANALYTICS.MARTS` | ❌ Error: insufficient privileges |
 | T-G6 | `LOADER` | `SELECT` from `ANALYTICS.MARTS` | ❌ Error |
 | T-G7 | `AIRBYTE_SVC` | Login with password | ❌ Rejected (service user, key pair only) |
-| T-G8 | Power BI connected as `ANALYST` | Show `email` column | Masked values |
+| T-G8 | Power BI connected as `ANALYST` | Show `email` column | Masked values (✅ 2026-11-29) |
 
 ## 7. Secrets management
 
