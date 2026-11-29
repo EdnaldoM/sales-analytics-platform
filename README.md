@@ -1,8 +1,11 @@
 # Sales Analytics Platform
 
+[![ci](https://github.com/EdnaldoM/sales-analytics-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/EdnaldoM/sales-analytics-platform/actions/workflows/ci.yml)
+[![dbt docs](https://img.shields.io/badge/dbt%20docs-online-FF694B?logo=dbt&logoColor=white)](https://ednaldom.github.io/sales-analytics-platform/)
+
 An end-to-end **Modern Data Stack** learning project: from synthetic operational data to a governed, tested and orchestrated analytics platform, built around one business metric, **Net Revenue**.
 
-> **Project status:** Stage 5 of 8 completed: synthetic source systems in PostgreSQL, incremental ingestion into Snowflake with Airbyte, a tested dbt star schema that reconciles to the cent with the sources, governance (least-privilege access, PII masking) proven by automated tests, a daily Airflow pipeline that runs only when there is new data, and CI/CD (lint, tests, dbt Slim CI, versioned image releases). See [Roadmap](#roadmap) and [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
+> **Project status:** Stage 7 of 8 completed: synthetic source systems in PostgreSQL, incremental ingestion into Snowflake with Airbyte, a tested dbt star schema that reconciles to the cent with the sources, governance (least-privilege access, PII masking) proven by automated tests, a daily Airflow pipeline that runs only when there is new data, and CI/CD (lint, tests, dbt Slim CI, versioned image releases). See [Roadmap](#roadmap) and [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md). Model documentation and lineage: **[dbt docs](https://ednaldom.github.io/sales-analytics-platform/)**.
 >
 > Cedar & Co. is a **fictional company**. All data is synthetic, generated with Python and Faker.
 

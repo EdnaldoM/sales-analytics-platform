@@ -228,6 +228,7 @@ Airbyte runs in a local Kubernetes cluster that `abctl` creates inside a single 
 make airbyte-up            # first run: installs Airbyte (~20 min, ~10 GB of images); later runs: starts it
 make airbyte-credentials   # login password and API client id/secret (do not share them)
 make airbyte-down          # stop it when not in use: it takes ~5 GB of RAM
+make stop-all              # stop Airflow, Airbyte and PostgreSQL: run before `wsl --shutdown` or turning off the PC
 ```
 
 Sources, destination and connections are code in [infrastructure/airbyte/](../infrastructure/airbyte/) (Terraform, run from its Docker image: nothing to install):
@@ -342,6 +343,7 @@ Known issues and fixes are added here as they are found during implementation.
 | `password authentication failed` after editing `.env` | Passwords are applied only when the volume is created | `make reset` (deletes the data), then `make seed` |
 | Containers from other projects start again after `wsl --shutdown` | Their restart policy is `always` | `docker update --restart=no <name>` and `docker stop <name>` |
 | `Missing .env` | `.env` is not versioned | `make setup`, then edit the passwords |
+| Airbyte UI never answers after `wsl --shutdown` or a PC shutdown; node logs show `cpu.weight: no such file or directory` | Airbyte (kind) was killed while running and restarted during boot: its Kubernetes lost its cgroup controllers | Prevention: `make stop-all` before shutting down (the restart policy is already `no`). Recovery: see K-31 in PROJECT_CONTEXT |
 | Machine slow while Airbyte runs | Airbyte uses ~5 GB of RAM and much CPU during start-up; WSL keeps memory it has used | `make airbyte-down` when not in use; `wsl --shutdown` (PowerShell) returns all memory to Windows |
 | Airbyte source check fails: host `sources-postgres` not found | PostgreSQL was recreated after Airbyte started and is not on the `kind` network | `make up` (reconnects it) |
 | A dbt command looks for another project's state or manifest | `DBT_DEFER`, `DBT_DEFER_STATE` or similar exported by the shell (`~/.bashrc`) for another project | `make dbt*` already ignores them; for other tools, keep per-project variables in that project (e.g. direnv) |

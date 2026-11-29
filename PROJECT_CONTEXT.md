@@ -2,7 +2,7 @@
 
 > Living document that keeps the technical context of the project across work sessions. **Updated at the end of every stage.**
 >
-> **Current stage:** 8 (Power BI) · **Status:** Planning · **Last completed:** Stage 7 (`v0.7.0`) · **Last updated:** 2026-11-29
+> **Current stage:** 8 (Power BI) · **Status:** In progress · **Last completed:** Stage 7 (`v0.7.1`) · **Last updated:** 2026-11-29
 
 ## 1. Current architecture (summary)
 
@@ -147,7 +147,7 @@ Details: [docs/architecture/architecture-overview.md](docs/architecture/architec
 | D-84 | No `cd-dbt.yml`: production dbt only inside Airflow (updates ADR-0010) | ADR-0020 |
 | D-85 | dbt docs on GitHub Pages (`docs.yml`), optional production catalog (`DOCS_CATALOG=true`) | ADR-0020 |
 | D-86 | Actions pinned to release tags; secrets via environment variables | `.github/workflows/` |
-| D-87 | Airbyte container restart policy set to `no` by `make airbyte-up/down` (no automatic start after a Docker restart) | `Makefile` |
+| D-87 | Airbyte container restart policy set to `no` by `make airbyte-up/down`; `make stop-all` stops Airflow, Airbyte and PostgreSQL before shutting down WSL or the PC | `Makefile` |
 
 ## 3. Pending decisions
 
@@ -242,7 +242,7 @@ Versions are chosen and pinned in each stage after checking the official documen
 | 4. dbt | ✅ Done | `v0.4.0` |
 | 5. Governance | ✅ Done | `v0.5.0` |
 | 6. Airflow | ✅ Done | `v0.6.0` |
-| 7. CI/CD | ✅ Done | `v0.7.0` |
+| 7. CI/CD | ✅ Done | `v0.7.0`, `v0.7.1` |
 | 8. Power BI + final validation | Not started | |
 
 ## 7. Commits
@@ -265,7 +265,7 @@ Commits are executed by the project owner. This table records them after confirm
 | 2026-11-28 | `cb55eb0` | 6 | `feat: airflow orchestration (stage 6) (#11)` (tag `v0.6.0`) |
 | 2026-11-29 | `603969b` | 7 | `ci: ci/cd with github actions (stage 7) (#12)` |
 | 2026-11-29 | PR #13 | 7 | Test PR (alias + Slim CI), closed without merge |
-| 2026-11-29 | PR #14 | 7 | Docs on GitHub Pages, stage 7 docs (tag `v0.7.0`) |
+| 2026-11-29 | `d1b64a6` | 7 | `ci: dbt docs on github pages and stage 7 docs (#14)` (tag `v0.7.1`). Tag `v0.7.0` points to `603969b`: it was pushed before #14 was merged and was kept (published tags are not moved) |
 
 ## 8. Tests and validations executed
 
@@ -312,6 +312,9 @@ Commits are executed by the project owner. This table records them after confirm
 | 2026-11-29 | Post-merge: `manifest.yml` and `pr-cleanup.yml` | ✅ artifact `prod-manifest` (134 KB); `CI_PR_12_*` schemas dropped |
 | 2026-11-29 | Test PR #13 (alias in a staging model) | ✅ `sql-lint` failed (AL07) and merge BLOCKED; Slim CI built 3 models (18 nodes instead of 161) in 26 s |
 | 2026-11-29 | Docs generation without credentials (`--empty-catalog --no-compile` after `parse`) | ✅ index, manifest, catalog |
+| 2026-11-29 | Releases `v0.7.0` and `v0.7.1` | ✅ images in GHCR (public: tags listed without login); docs site online on GitHub Pages |
+| 2026-11-29 | `make deploy VERSION=v0.7.1` | ✅ Airflow containers run `ghcr.io/ednaldom/sales-analytics-airflow:v0.7.1` |
+| 2026-11-29 | `simulate_source_activity` + `sales_pipeline` on the released image, right after an Airbyte restart | ⚠️ trigger timeouts while Airbyte warmed up: 2 syncs passed on retry, `crm` failed 3 times → dbt not run (correct). Re-run: ✅ all tasks, `dbt_build` 51 s |
 
 ## 9. Known issues and observations
 
@@ -347,6 +350,9 @@ Commits are executed by the project owner. This table records them after confirm
 | K-28 | First CI pull request: `gh run list --workflow manifest.yml` errors when the workflow is not on `main` yet | dbt CI job failed | Tolerate the error; full build without manifest |
 | K-29 | SQLFluff AL07 is disabled for every dialect unless `force_enable = True` | Aliases were not reported | Forced in `dbt/.sqlfluff` |
 | K-30 | `dbt docs generate` compiles models and opens a connection, even with `--empty-catalog` | Fails without credentials | `dbt parse` + `docs generate --empty-catalog --no-compile` (no compiled SQL in the site) |
+| K-31 | After an abrupt stop and an automatic restart, the Airbyte (kind) node had no cgroup controllers (`cpu.weight: no such file or directory`); `docker restart` did not fix it; `make airbyte-upgrade` failed reading `PG_VERSION` (owned by the container's postgres user, mode 700) | Airbyte down | Fixed by `make stop-all`, `wsl --shutdown` and a clean `make airbyte-up`. Last resort: `abctl local uninstall --persisted` + reinstall + `make airbyte-apply` (configuration is in Terraform) |
+| K-32 | Right after Airbyte starts, its API can time out for a few minutes | Sync triggers fail; retries usually pass | Wait ~5 min after `make airbyte-up` before triggering `sales_pipeline`; re-run if a sync failed |
+| K-33 | Docker Compose's progress display floods narrow terminals (VS Code panel); `swap limit` warning on WSL | Unreadable output, harmless warning | `--progress plain` for the Airflow commands; the warning only means memory limits apply without swap limits |
 
 ## 10. Next activities
 
