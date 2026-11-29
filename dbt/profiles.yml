@@ -40,9 +40,11 @@ sales_analytics:
     prod:
       type: snowflake
       account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
-      user: DBT_PROD_SVC
+      # Builds always use DBT_PROD_SVC / TRANSFORMER_PROD. Read-only tasks on production
+      # (the docs catalog in .github/workflows/docs.yml) override them with the CI user.
+      user: "{{ env_var('DBT_PROD_USER', 'DBT_PROD_SVC') }}"
       private_key_path: "{{ env_var('DBT_PRIVATE_KEY_PATH') }}"
-      role: TRANSFORMER_PROD
+      role: "{{ env_var('DBT_PROD_ROLE', 'TRANSFORMER_PROD') }}"
       warehouse: TRANSFORM_WH
       database: ANALYTICS
       # Not used by models: in prod every folder writes to its own schema (STAGING, MARTS, ...)

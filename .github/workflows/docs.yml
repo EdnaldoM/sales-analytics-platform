@@ -1,0 +1,74 @@
+# dbt documentation site on GitHub Pages, rebuilt on every push to main.
+#
+# Two modes (repository variable DOCS_CATALOG):
+#   unset / false  `dbt docs generate --empty-catalog --no-compile`: lineage, descriptions, tests and
+#                  YAML columns; no Snowflake connection, no credentials.
+#   true           full catalog from PRODUCTION (column types, undocumented columns, row
+#                  counts and sizes), read with the CI user (DBT_CI_SVC, role TRANSFORMER,
+#                  read-only on ANALYTICS). The site contains metadata only, never data.
+# In a company the same generation step publishes to a private host behind SSO instead.
+name: docs
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write # publish to GitHub Pages
+  id-token: write # required by actions/deploy-pages
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      DBT_TARGET: prod
+      DBT_PROFILES_DIR: .
+      DBT_SEND_ANONYMOUS_USAGE_STATS: "false"
+      DOCS_CATALOG: ${{ vars.DOCS_CATALOG }}
+    defaults:
+      run:
+        working-directory: dbt
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run dbt deps
+      - name: Generate the documentation site
+        env:
+          SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+          DBT_CI_PRIVATE_KEY: ${{ secrets.DBT_CI_PRIVATE_KEY }}
+        run: |
+          if [ "$DOCS_CATALOG" = "true" ]; then
+            export DBT_PRIVATE_KEY_PATH=/tmp/dbt_ci_svc.p8
+            printf '%s\n' "$DBT_CI_PRIVATE_KEY" > "$DBT_PRIVATE_KEY_PATH"
+            chmod 600 "$DBT_PRIVATE_KEY_PATH"
+            DBT_PROD_USER=DBT_CI_SVC DBT_PROD_ROLE=TRANSFORMER uv run dbt docs generate
+          else
+            # parse writes manifest.json; --no-compile skips the step that needs a connection
+            export SNOWFLAKE_ACCOUNT=docs-only DBT_PRIVATE_KEY_PATH=/dev/null
+            uv run dbt parse
+            uv run dbt docs generate --empty-catalog --no-compile
+          fi
+          mkdir -p ../site
+          cp target/index.html target/manifest.json target/catalog.json ../site/
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
